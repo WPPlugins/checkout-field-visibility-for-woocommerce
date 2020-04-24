@@ -50,6 +50,15 @@ class Wp_Woo_Checkout_Vis_Fields
 	protected $plugin_name;
 
 	/**
+	 * The unique identifier of this plugin root filename.
+	 *
+	 * @since    1.0.0
+	 * @access   protected
+	 * @var      string    $plugin_root_filename    The string used to uniquely identify this plugin main filename.
+	 */
+	protected $plugin_root_filename;
+
+	/**
 	 * The unique display name of this plugin.
 	 *
 	 * @since    1.0.0
@@ -102,7 +111,14 @@ class Wp_Woo_Checkout_Vis_Fields
 		} else {
 			$this->version = '1.0.0';
 		}
-		$this->plugin_name = 'wp-checkout-vis-fields-woo';
+
+		if (defined('WP_WOO_CHECKOUT_VIS_FIELDS_DIR_SLUG')) {
+			$this->plugin_name = WP_WOO_CHECKOUT_VIS_FIELDS_DIR_SLUG;
+		} else {
+			$this->plugin_name = plugin_basename(plugin_basename(dirname(__FILE__)));
+		}
+
+		$this->plugin_root_filename = 'wp-checkout-vis-fields-woo.php';
 		$this->plugin_display_name = 'Woo Checkout Field Visibility';
 		$this->legacy_plugin_path = 'woohide-hide-billing-fields/woocommerce-hide-billing-fields.php';
 		$this->woocommerce_plugin_path = 'woocommerce/woocommerce.php';
@@ -221,7 +237,7 @@ class Wp_Woo_Checkout_Vis_Fields
 	private function set_plugin_url()
 	{
 		//Base plugin name
-		$this->plugin_url['base_plugin_name'] = $this->plugin_name . '/' . $this->plugin_name . '.php';
+		$this->plugin_url['base_plugin_name'] = $this->plugin_name . '/' . $this->plugin_root_filename;
 		//Base plugin path
 		$this->plugin_url['base_plugin_path'] = plugin_dir_path(dirname(__FILE__));
 		//Base plugin url

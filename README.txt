@@ -96,17 +96,17 @@ For now, buy any extension, including this one, and upon activation of the API, 
 
 == Changelog ==
 
-= 1.0 =
-* Launch
-
-== Upgrade Notice ==
-
 = 1.0.0 =
+
 Original version introduced. Replacing legacy plugin [WooCommerce Hide Bulling Fields](https://zamartz.com/product/woocommerce-hide-billing-fields/)
 
+= 1.0.1 =
+
+plugin directory mis-match error
+
 == Upgrade Notice ==
 
-Original Version No Upgrade Required
+Please updated do to directory mis-match
 
 == Buy Updgrade ==
 

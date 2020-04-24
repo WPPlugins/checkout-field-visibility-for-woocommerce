@@ -35,6 +35,15 @@ class Woo_Checkout_Network_Admin_Settings_Addons
     use Zamartz_General, Zamartz_HTML_Template, Zamartz_API_Methods;
 
     /**
+     * The purchase URL of the current plugin on Zamartz marketplace
+     *
+     * @since    1.0.0
+     * @access   public
+     * @var      string    $zamartz_plugin_url    Stores the Zamartz marketplace plugin URL
+     */
+    public $zamartz_plugin_url;
+
+    /**
      * Initialize the class and set its properties.
      *
      * @since    1.0.0
@@ -47,6 +56,8 @@ class Woo_Checkout_Network_Admin_Settings_Addons
         $instance->plugin_url = $woo_checkout_settings_instance->plugin_url;
         $instance->plugin_name = $woo_checkout_settings_instance->plugin_name;
         $instance->plugin_display_name = $woo_checkout_settings_instance->plugin_display_name;
+
+        $this->zamartz_plugin_url = $woo_checkout_settings_instance->zamartz_plugin_url;
 
         //Get plugin API version
         if ($this->is_any_site_plugin_paid_zamartz()) {

@@ -58,13 +58,14 @@ class Woo_Checkout_Admin_Settings_Addons
      *
      * @since    1.0.0
      */
-    public function __construct($zamartz_plugin_url, $woo_checkout_settings_instance)
+    public function __construct($woo_checkout_settings_instance)
     {
         //Define plugin paramters
         $this->set_plugin_data($woo_checkout_settings_instance);
 
         //Define plugin data
-        $this->zamartz_plugin_url = $zamartz_plugin_url;
+        $this->zamartz_plugin_url = $woo_checkout_settings_instance->zamartz_plugin_url;
+        
         if (is_multisite()) {
             $blog_id = get_current_blog_id();
             $this->is_cron_log = get_blog_option($blog_id, 'woo_checkout_cron_log');

@@ -127,7 +127,7 @@ class Woo_Checkout_Visibility_Settings
 
         if (class_exists('Wp_Woo_Main_Zamartz_Admin')) {
             require_once $this->plugin_url['admin_path'] . '/class-zamartz-admin-addons.php';
-            new Woo_Checkout_Admin_Settings_Addons($this->zamartz_plugin_url, $this);
+            new Woo_Checkout_Admin_Settings_Addons($this);
         }
 
         if (class_exists('Wp_Woo_Main_Zamartz_Admin')) {
