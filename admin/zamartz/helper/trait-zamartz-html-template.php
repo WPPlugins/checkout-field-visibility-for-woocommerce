@@ -1,0 +1,587 @@
+<?php
+
+/**
+ * Generates the HTML template and utilized in multiple class files. 
+ * 
+ * Trait class added to reduce code redundancy. Methods defined here are utilized in various classes for
+ * building the HTML template of the plugin.
+ * 
+ *
+ *
+ * @package    Wp_Woo_Checkout_Vis_Fields
+ * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
+ * @author     Zachary Martz <zam@zamartz.com>
+ */
+trait Zamartz_HTML_Template
+{
+    /**
+     * Generate the desktop and mobile column structure based on the defined parameters
+     *
+     * @since	1.0.0
+     * @param	array	$page_structure		Defined 'div' structure of the current page
+     */
+    public function generate_column_html($page_structure, $page_content = '')
+    {
+        if (isset($page_content['title']) && !empty($page_content['title'])) {
+            echo '<h2>' . $page_content['title'] . '</h2>';
+        }
+        if (isset($page_content['description']) && !empty($page_content['description'])) {
+            echo '<p>' . $page_content['description'] . '</p>';
+        }
+
+        foreach ($page_structure as $data) {
+            $class = array();
+            if (isset($data['desktop_span']) && !empty($data['desktop_span'])) {
+                $class[] = 'woo-checkout-col-' . $data['desktop_span'];
+            }
+            if (isset($data['mobile_span']) && !empty($data['mobile_span'])) {
+                $class[] = 'woo-checkout-col-mobile-' . $data['mobile_span'];
+            }
+            $class_string = ' class="' . implode(' ', $class) . '"';
+            echo '<div' . $class_string . '>';
+            echo $data['content'];
+            echo '</div>';
+        }
+    }
+
+    /**
+     * Generate the accordion HTML based on the provided accordion settings
+     * 
+     * @since	1.0.0
+     * @param 	array	$accordion_settings		Generate respective accordion based on these settings
+     * @param 	array	$table_section_array	Generate respective table inside the accordion
+     * @param 	array	$table_params			Added information for the table that is generating
+     */
+    public function generate_accordion_html($accordion_settings, $table_section_array = array(), $table_params = array())
+    {
+        $aria_expanded = ' aria-expanded="true"';
+        if ($accordion_settings['type'] == 'form_table') {
+            $loop = isset($accordion_settings['accordion_loop']) ? $accordion_settings['accordion_loop'] : 1;
+            if ($loop > 1) {
+                $style = ' style="display: none;"';
+                $closed = ' closed';
+                $aria_expanded = ' aria-expanded="false"';
+            } else {
+                $style = '';
+                $closed = '';
+            }
+            $is_delete = isset($accordion_settings['is_delete']) ? $accordion_settings['is_delete'] : false;
+            $accordion_class = isset($accordion_settings['accordion_class']) ? $accordion_settings['accordion_class'] : '';
+            $form_section_data = isset($accordion_settings['form_section_data']) ? $accordion_settings['form_section_data'] : [];
+            $accordion_title = isset($accordion_settings['title']) ? $accordion_settings['title'] : '';
+            $data_params = [];
+            foreach ($form_section_data as $index => $value) {
+                $data_params[] = 'data-' . $index . '="' . $value . '"';
+            }
+            $data_string = implode(' ', $data_params);
+
+            if ($is_delete) {
+                $class = 'woo-checkout-accordion-delete ';
+                $toggle_indicator = '<button type="button" class="woo-checkout-toggle-indicator' . $closed . '"' . $aria_expanded . '>
+										' . $accordion_title . '
+									</button>
+									<button aria-label="Remove ' . wp_strip_all_tags($accordion_title) . '" type="button" class="woo-checkout-delete-accordion"></button>
+                                    ';
+            } else {
+                $class = 'woo-checkout-accordion-simple ';
+                $toggle_indicator = '<button type="button" class="woo-checkout-toggle-indicator' . $closed . '"' . $aria_expanded . '>' . $accordion_title . '</button>';
+            }
+
+            echo '<div class="' . $class . $accordion_class . '">
+					<div class="woo-checkout-form-section"' . $data_string . '>
+						<p class="woo-checkout-panel-header">
+							' . $toggle_indicator . '
+						</p>
+						<div class="woo-checkout-form-table"' . $style . '>';
+            $this->generate_form_table_html($table_section_array, $table_params);
+            echo '</div>
+				</div>
+			</div>';
+        } else {
+            $accordion_class = isset($accordion_settings['accordion_class']) ? $accordion_settings['accordion_class'] : '';
+            $title = isset($accordion_settings['title']) ? $accordion_settings['title'] : '';
+            $form_section_data = isset($accordion_settings['form_section_data']) ? $accordion_settings['form_section_data'] : [];
+            $nonce = isset($table_section_array['nonce']) ? $table_section_array['nonce'] : array();
+            $row_data = isset($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
+            $row_footer = isset($table_section_array['row_footer']) ? $table_section_array['row_footer'] : array();
+
+            $data_params = [];
+            foreach ($form_section_data as $index => $value) {
+                $data_params[] = 'data-' . $index . '="' . $value . '"';
+            }
+            $data_string = implode(' ', $data_params);
+
+            $row_html = '';
+            foreach ($row_data as $table_row) {
+
+                $row_id = (isset($table_row['row_id']) && !empty($table_row['row_id'])) ? ' id="' . $table_row['row_id'] . '"' : '';
+                $row_class = (isset($table_row['row_class']) && !empty($table_row['row_class'])) ? ' class="' . $table_row['row_class'] . '"' : '';
+
+                $col_span = isset($table_row['col_span']) ? ' colspan="' . $table_row['col_span'] . '"' : '';
+                $tabindex = isset($table_row['tabindex']) ? ' tabindex="' . $table_row['tabindex'] . '"' : '';
+                $row_html .= '<tr valign="top"' . $row_id . $row_class . '>';
+                foreach ($table_row['data'] as $table_data) {
+                    $row_html .= '<td' . $col_span . $tabindex . '>' . $table_data . '</td>';
+                }
+                $row_html .= '</tr>';
+            }
+
+            $is_link = (isset($row_footer['is_link']) && $row_footer['is_link'] !== false) ? $row_footer['is_link'] : false;
+            $is_button = (isset($row_footer['is_button']) && $row_footer['is_button'] !== false) ? $row_footer['is_button'] : false;
+            if (!empty($row_footer) && $accordion_settings['type'] == 'save_footer') {
+                $row_html .= '<tr><td colspan="2" id="major-publishing-actions">';
+                if (is_array($is_link) && !empty($is_link)) {
+                    //Define link variables
+                    $link = isset($is_link['link']) ? $is_link['link'] : '';
+                    $link_title = isset($is_link['title']) ? $is_link['title'] : '';
+                    $link_id = isset($is_link['id']) && !empty($is_link['id']) ? ' id="' . $is_link['id'] . '"'  : '';
+                    $link_class = isset($is_link['class']) && !empty($is_link['class']) ? ' class="' . $is_link['class'] . '"'  : '';
+                    $is_spinner_dashicon = isset($is_link['is_spinner_dashicon']) ? $is_link['is_spinner_dashicon'] : false;
+                    $row_html .= '<p class="publishing-settings">';
+                    $row_html .= '<a' . $link_id . $link_class . ' href="' . $link . '">' . $link_title . '</a>';
+                    if ($is_spinner_dashicon === true) {
+                        $row_html .= '<span class="dashicons dashicons-update spin" style="display: none;"></span>';
+                    }
+                    $row_html .= '</p>';
+                }
+                if (is_array($is_button) && !empty($is_button)) {
+                    $name = isset($is_button['name']) ? $is_button['name'] : '';
+                    $type = isset($is_button['type']) ? $is_button['type'] : '';
+                    $class = isset($is_button['class']) ? $is_button['class'] : '';
+                    $value = isset($is_button['value']) ? $is_button['value'] : '';
+                    $action = isset($is_button['action']) ? ' data-action="' . $is_button['action'] . '"' : '';
+                    $row_html .= '<p id="publishing-action">';
+                    $row_html .= '<span class="spinner"></span>';
+                    $row_html .= '<input' . $action . ' name="' . $name . '" type="' . $type . '" class="' . $class . '" value="' . $value . '">';
+                    $row_html .= $nonce;
+                    $row_html .= '</p>';
+                }
+                $row_html .= '</td></tr>';
+            } elseif (!empty($row_footer) && is_array($is_link) && !empty($is_link)) {
+                $row_html .= '<tr class="zamartz-accordion-footer-link"><td colspan="2">';
+                $link = isset($is_link['link']) ? $is_link['link'] : '';
+                $link_title = isset($is_link['title']) ? $is_link['title'] : '';
+                $link_alt = isset($is_link['alt']) ? ' alt="' . $is_link['alt'] . '"' : '';
+                $row_html .= '<a' . $link_alt . ' target="_blank" href="' . $link . '">' . $link_title . ' <span class="dashicons dashicons-external"></span></a>';
+                $row_html .= '</td></tr>';
+            }
+
+            echo '<div class="woo-checkout-accordion-simple ' . $accordion_class . '">
+					<div class="woo-checkout-form-section"' . $data_string . '>
+						<p class="woo-checkout-panel-header">
+							<button type="button" class="woo-checkout-toggle-indicator"' . $aria_expanded . '>' . $title . '</button>
+						</p>
+						<div class="woo-checkout-form-table">
+							<table class="form-table">
+								<tbody>
+									' . $row_html . '
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>';
+        }
+    }
+
+    /**
+     * Generate the form table HTML inside the defined accordion
+     * 
+     * @since	1.0.0
+     * @see		Zamartz_HTML_Template::generate_accordion_html()
+     * @param 	array	$table_section_array	Generate respective table inside the accordion
+     * @param 	array	$table_params			Added information for the table that is generating
+     */
+    public function generate_form_table_html($table_section_array, $table_params)
+    {
+        ob_start();
+
+        $section_type = $table_params['section_type'];
+        echo '<table class="form-table"><tbody>';
+        $form_data = $table_params['form_data'];
+        $key = isset($table_params['key']) ? $table_params['key'] : '';
+        foreach ($table_section_array as $section_index => $section_data) {
+
+            $field_options = isset($section_data['field_options']) ? $section_data['field_options'] : array();
+            $option_settings = isset($section_data['option_settings']) ? $section_data['option_settings'] : array();
+            $section_class = isset($section_data['section_class']) && !empty($section_data['section_class']) ? $section_data['section_class'] : '';
+            $is_multi = isset($section_data['is_multi']) ? $section_data['is_multi'] : false;
+            $is_select2 = isset($section_data['is_select2']) ? $section_data['is_select2'] : false;
+
+            echo '<tr valign="top" class="' . $section_class . '">';
+            if (isset($section_data['title']) && !empty($section_data['title'])) {
+                $section_title = $section_data['title'];
+                echo '<th tabindex="0" scope="row" class="titledesc">' . $section_data['title'];
+                echo '</th>';
+                $colspan = '';
+            } else {
+                $colspan = ' colspan="2"';
+                $section_title = '';
+            }
+
+            echo '<td' . $colspan . '>';
+            if (isset($section_data['tooltip_desc']) && !empty($section_data['tooltip_desc'])) {
+                $tooltip_id = $option_settings['name'];
+                $tooltip_id .= !empty($key) ? '_' . $key : '';
+                $tooltip_id_text = $tooltip_id . '_tooltip';
+                echo '<span role="tooltip" id="' . $tooltip_id_text . '" aria-label="' . $section_data['tooltip_desc'] . '" data-tip="' . $section_data['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>';
+                $option_settings['tooltip_id_text'] = $tooltip_id_text;
+            }
+
+            $type = isset($section_data['type']) && !empty($section_data['type']) ? $section_data['type'] : '';
+
+            $field_settings = array(
+                'title' => $section_title,                //Section title for "Aria label"
+                'key' => $key,                            //Current key of loop
+                'is_multi' => $is_multi,                //Is multi?
+                'is_select2' => $is_select2,            //Is select2?
+                'form_data' => $form_data,                //Current form data retrieved from database
+                'section_type' => $section_type,         //The current section eg. Shipping|Billing|Zamartz Settings
+                'type' => $type,        //Field type to apply logic
+                'field_options' => $field_options,        //Field list
+                'option_settings' => $option_settings    //Additional settings
+            );
+            if (isset($section_data['input_value'])) {
+                $field_settings['input_value'] = $section_data['input_value'];
+            }
+            $this->get_field_settings($field_settings);
+
+            if (isset($section_data['additional_content']) && !empty($section_data['additional_content'])) {
+                echo $section_data['additional_content'];
+            }
+
+            echo '</td>';
+            echo '</tr>';
+        }
+
+        echo '</tbody></table>';
+        $form_table_html = ob_get_clean();
+        echo $form_table_html;
+    }
+
+    /**
+     * Generate a simple table with basic parameters
+     * @param 	array	$table_section_array	Generate respective table inside the accordion
+     * @param 	array	$table_params			Added information for the table that is generating
+     */
+    public function generate_simple_table_html($table_section_array, $table_params)
+    {
+        ob_start();
+        $class = isset($table_params['class']) && !empty($table_params['class']) ? ' class="' . $table_params['class'] . '"' : '';
+
+        $row_head = isset($table_section_array['row_head']) && !empty($table_section_array['row_head']) ? $table_section_array['row_head'] : array();
+        $title = isset($row_head['title']) && !empty($row_head['title']) ? $row_head['title'] : '';
+        $colspan = isset($row_head['colspan']) && !empty($row_head['colspan']) ? ' colspan="' . $row_head['colspan'] . '"' : '';
+
+        $row_data = isset($table_section_array['row_data']) && !empty($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
+        echo '<div class="zamartz-wrap">
+                <table' . $class . '>
+                    <thead>
+                        <tr>
+                            <th' . $colspan . '>
+                                <h3>' . $title . '</h3>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>';
+        foreach ($row_data as $row) {
+            $tabindex = isset($row['tabindex']) && $row['tabindex'] !== false ? ' tabindex="' . $row['tabindex'] . '"' : '';
+
+            echo '<tr' . $tabindex . '>';
+            foreach ($row['column_data'] as $column) {
+                echo '<td>' . $column . '</td>';
+            }
+            echo '</tr>';
+        }
+        echo '      </tbody>
+                </table>
+            </div>';
+        $table_html = ob_get_clean();
+        return $table_html;
+    }
+    /**
+     * Get fieldset settings
+     */
+    public function get_field_settings($settings, $is_label = false)
+    {
+
+        $type = $settings['type'];
+        if (empty($type)) {
+            return;
+        }
+
+        if (isset($settings['key']) && !empty($settings['key'])) {
+            $key = $settings['key'];
+            $add_input_name = '[' . $settings['key'] . ']';
+        } else {
+            $add_input_name = '';
+            $key = '';
+        }
+
+        $field_options = isset($settings['field_options']) ? $settings['field_options'] : array();
+        $form_data = isset($settings['form_data']) ? $settings['form_data'] : array();
+        $section_type = isset($settings['section_type']) ? $settings['section_type'] : array();
+
+
+        if ($is_label) {
+            echo '<th tabindex="0" scope="row" class="titledesc">' . $settings['title'] . '</th>
+				<td>';
+            if (isset($settings['tooltip_desc']) && !empty($settings['tooltip_desc'])) {
+                echo '<span aria-label="' . $settings['tooltip_desc'] . '" data-tip="' . $settings['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>';
+            }
+        }
+
+        switch ($type) {
+            case 'checkbox':
+                foreach ($field_options as $option_index => $option_data) {
+                    $input_name = "woo_checkout_{$section_type}{$option_index}";
+
+                    if (!empty($key)) {
+                        $input_value = (isset($form_data["woo_checkout_{$section_type}{$option_index}"][$key]) && $form_data["woo_checkout_{$section_type}{$option_index}"][$key] == 'yes') ? true : false;
+                        $tooltip_id = $input_name . '_' . $key;
+                    } else {
+                        $tooltip_id = $input_name;
+                        $input_value = (isset($form_data["woo_checkout_{$section_type}{$option_index}"]) && $form_data["woo_checkout_{$section_type}{$option_index}"] == 'yes') ? true : false;
+                    }
+                    $tooltip_id_text = ' id="' . $tooltip_id . '_tooltip" role="tooltip"';
+
+                    if (is_array($option_data)) {
+                        $option_label = $option_data['label'];
+                        $tooltip_span = isset($option_data['tooltip_desc']) ? '<span' . $tooltip_id_text . ' aria-label="' . $option_data['tooltip_desc'] . '" data-tip="' . $option_data['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>' : "";
+                        $desc = isset($option_data['desc']) ? '<p tabindex="0" class="description">' . $option_data['desc'] . '</p>' : "";
+                    } else {
+                        $option_label = $option_data;
+                        $tooltip_span = '';
+                        $desc = '';
+                    }
+
+                    echo '
+					<fieldset>
+						' . $tooltip_span . '
+						<label for="' . $input_name . '">
+							<input aria-label="' . $option_label . '" type="checkbox" class="woo-checkout-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
+							<input aria-describedby="' . $tooltip_id . '" name="' . $input_name  . $add_input_name . '" type="hidden">' . $option_label . '
+						</label>
+						' . $desc . '
+					</fieldset>';
+                }
+                break;
+            case 'button':
+                $input_value = $settings['input_value'];
+                $option_settings = $settings['option_settings'];
+                $wrapper_class = isset($option_settings['wrapper']['class']) ? $option_settings['wrapper']['class'] : '';
+                $is_spinner_dashicon = isset($option_settings['is_spinner_dashicon']) ? $option_settings['is_spinner_dashicon'] : false;
+                if (!empty($wrapper_class)) {
+                    echo '<div class="' . $wrapper_class . '">';
+                }
+                if ($is_spinner_dashicon) {
+                    $dashicon = '<span class="dashicons dashicons-update spin" style="display: none;"></span>';
+                } else {
+                    $dashicon = '';
+                }
+                $data_params = '';
+                if (isset($option_settings['data-params']) && !empty($option_settings['data-params'])) {
+                    foreach ($option_settings['data-params'] as $data_key => $data_value) {
+                        $data_params .= ' data-' . $data_key . '= "' . $data_value . '"';
+                    }
+                }
+                $button_class = isset($option_settings['class']) ? $option_settings['class'] : '';
+                echo '<button type="button" class="' . $button_class . '"' . $data_params . '>' . $input_value . '</button>
+				' . $dashicon . '
+				<span tabindex="0" class="woo-checkout-message"></span>';
+                if (!empty($wrapper_class)) {
+                    echo '</div>';
+                }
+                break;
+            case 'dismiss_notice':
+                $input_value = $settings['input_value'];
+                $option_settings = isset($settings['option_settings']) ? $settings['option_settings'] : array();
+                $button_class = isset($option_settings['class']) ? $option_settings['class'] : '';
+                echo '
+				<div class="notice notice-info woo-checkout-dismiss-notice">
+					<p>
+						' . $input_value . '
+						<button type="button" class="notice-dismiss ' . $button_class . '">
+							<span class="screen-reader-text">' . __('Dismiss this notice.', "wp-zamartz-admin") . '</span>
+						</button>
+					</p>
+				</div>';
+                break;
+            case 'select':
+                $option_settings = $settings['option_settings'];
+                $is_select2 = isset($settings['is_select2']) ? $settings['is_select2'] : false;
+                $is_multi = isset($settings['is_multi']) ? $settings['is_multi'] : false;
+
+                $selected_value = isset($settings['input_value']) ? $settings['input_value'] : '';
+
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+
+                $input_name = $option_settings['name'] . $add_input_name;
+
+                if ($is_multi === true) {
+                    $input_name .= '[]';
+                    $multiple = ' multiple="multiple"';
+                } else {
+                    $multiple = '';
+                }
+
+                $data_params = '';
+                if (isset($option_settings['data-params']) && !empty($option_settings['data-params'])) {
+                    foreach ($option_settings['data-params'] as $data_key => $data_value) {
+                        $data_params .= ' data-' . $data_key . '= "' . $data_value . '"';
+                    }
+                }
+
+                $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
+
+                echo '<select' . $tooltip_id_text . $required . ' name="' . $input_name . '" class="' . $option_settings['class'] . '"' . $multiple . $data_params . '>';
+                foreach ($field_options as $option_index => $option_title) {
+                    if ($is_select2 === true) {
+                        $selected = " selected";
+                    } elseif (is_array($selected_value) && in_array($option_index, $selected_value)) {
+                        $selected = " selected";
+                    } elseif ($selected_value == $option_index) {
+                        $selected = " selected";
+                    } else {
+                        $selected =  '';
+                    }
+                    echo '<option' . $selected . ' value="' . $option_index . '">' . $option_title . '</option>';
+                }
+                echo '</select>';
+
+                break;
+            case 'input_number':
+                $title = $settings['title'];
+                $option_settings = $settings['option_settings'];
+
+                $input_name = $option_settings['name'] . $add_input_name;
+                $input_min = isset($option_settings['min']) && $option_settings['min'] !== false ? ' min="' . $option_settings['min'] . '"' : '';
+                $input_max = isset($option_settings['max']) && $option_settings['max'] !== false ? ' max="' . $option_settings['max'] . '"' : '';
+                $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+
+                $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $input_min . $input_max . ' name="' . $input_name . '" type="number" value="' . $settings['input_value'] . '">';
+                break;
+            case 'input_text':
+                $title = $settings['title'];
+                $option_settings = $settings['option_settings'];
+
+                $read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']) ? ' readonly' : '';
+                $input_name = $option_settings['name'] . $add_input_name;
+                $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
+                $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="text" value="' . $settings['input_value'] . '">';
+                break;
+            case 'input_password':
+                $title = $settings['title'];
+                $option_settings = $settings['option_settings'];
+
+                $read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']) ? ' readonly' : '';
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+                $input_name = $option_settings['name'] . $add_input_name;
+
+                $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
+                $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="password" value="' . $settings['input_value'] . '">
+				<button type="button" class="woo-checkout-dashicon-button dashicons dashicons-visibility" aria-expanded="false"></button>';
+                break;
+            case 'toggle_switch':
+                $title = $settings['title'];
+                $option_settings = $settings['option_settings'];
+                $input_name = $option_settings['name'] . $add_input_name;
+                $btn_value = $settings['input_value'];
+                $input_value = (isset($btn_value) && $btn_value == 'yes') ? true : false;
+
+                $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+
+                echo '
+				<label class="switch">
+						<input' . $required . ' aria-label="' . $title . '" type="checkbox" class="woo-checkout-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
+						<span class="slider round"></span>
+						<input' . $tooltip_id_text . ' name="' . $input_name . '" type="hidden">
+				</label>';
+                break;
+            case 'notice_box':
+                $option_settings = isset($settings['option_settings']) ? $settings['option_settings'] : array();
+
+                $notice_title = isset($option_settings['title']) ? $option_settings['title'] : '';
+                $notice_type = isset($option_settings['type']) ? $option_settings['type'] : '';
+                $notice_description = isset($option_settings['description']) ? $option_settings['description'] : '';
+                $notice_btn_link = isset($option_settings['btn_link']) ? $option_settings['btn_link'] : '';
+                $notice_btn_text = isset($option_settings['btn_text']) ? $option_settings['btn_text'] : '';
+                echo '
+				<div class="zamartz-notice-box">
+					<div class="woo-checkout-notice notice-' . $notice_type . '">
+						<p>
+							<strong>' . $notice_title . '</strong>
+						</p>
+						<p class="zamartz-notice-subcontent">
+							' . $notice_description . '
+						</p>
+						<p class="zamartz-notice-box-btn">
+							<a class="button button-primary" href="' . $notice_btn_link . '">' . $notice_btn_text . '</a>
+						</p>
+					</div>
+				</div>
+				';
+                break;
+        }
+
+        if ($is_label) {
+            echo '</td>';
+        }
+    }
+
+    /**
+     * Get WooCheckout settings tab navigation
+     * @param	array	$tab_list		    In-page sub menu navigation settings
+     * @param	string	$current_tab		Current selected tab
+     * @param	array	$section_list   	List to populate section navigation link
+     * @param	string	$current_section	Current selected section
+     */
+    public function get_navigation_html($tab_list, $current_tab = '', $section_list = array(), $current_section = '')
+    {
+        if (!empty($tab_list)) {
+            echo '<nav class="nav-tab-wrapper">';
+            foreach ($tab_list as $tab) {
+                $tab_title = $tab['title'];
+                $tab_url = (isset($tab['slug']) && !empty($tab['slug'])) ? '&tab=' . $tab['slug'] : '';
+                if (is_network_admin()) {
+                    $url = esc_url(network_admin_url('admin.php?page=zamartz-network-settings' . $tab_url));
+                } else {
+                    $url = esc_url(admin_url('admin.php?page=zamartz-settings' . $tab_url));
+                }
+
+                if ($tab['slug'] == $current_tab && !empty($tab['slug'])) {
+                    $tab_active_class = ' nav-tab-active';
+                } else {
+                    $tab_active_class = '';
+                }
+                echo '<a href="' . $url . '" class="nav-tab' . $tab_active_class . '">' . $tab_title . '</a>';
+            }
+            echo '</nav>';
+            $this->get_woo_sub_navigation($section_list, $url);
+        }
+    }
+
+    /**
+     * Get WooCheckout settings tab subnav
+     */
+    public function get_woo_sub_navigation($section_list, $tab_url)
+    {
+        if (is_array($section_list) && !empty($section_list)) {
+
+            echo '<ul class="subsubsub">';
+            foreach ($section_list as $menu_slug => $menu_name) {
+                $section_url = (!empty($menu_slug)) ? $tab_url . '&section=' .  $menu_slug : $tab_url;
+                echo '<li><a href="' . $section_url . '" class="current">' . $menu_name . '</a></li>';
+            }
+            echo '</ul>';
+        }
+    }
+}
