@@ -242,8 +242,7 @@ trait Zamartz_General
      */
     public function is_plugin_active_zamartz($blog_id)
     {
-        $plugin_slug = $this->plugin_name;
-        $plugin_to_test = $plugin_slug . '/' . $plugin_slug . '.php';
+        $plugin_to_test = $this->plugin_url['base_plugin_name'];
         if (is_multisite() && is_network_admin()) {
             $plugins = get_site_option('active_sitewide_plugins');
             $is_network_plugin_exists = isset($plugins[$plugin_to_test]);

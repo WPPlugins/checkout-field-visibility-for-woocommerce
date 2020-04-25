@@ -1,4 +1,4 @@
-=== Checkout Field Visability for WooCommerce ===
+=== Checkout Field Visibility for WooCommerce ===
 Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
@@ -104,9 +104,13 @@ Original version introduced. Replacing legacy plugin [WooCommerce Hide Bulling F
 
 plugin directory mis-match error
 
+= 1.0.2 =
+
+plugin directory mis-match error paid version only
+
 == Upgrade Notice ==
 
-Please updated do to directory mis-match
+Please updated do to plugin directory mis-match error paid version only
 
 == Buy Updgrade ==
 
