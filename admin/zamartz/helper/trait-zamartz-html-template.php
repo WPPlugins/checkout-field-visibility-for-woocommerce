@@ -6,14 +6,12 @@
  * Trait class added to reduce code redundancy. Methods defined here are utilized in various classes for
  * building the HTML template of the plugin.
  * 
- *
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
+ * @since      1.0.0
  * @author     Zachary Martz <zam@zamartz.com>
  */
 trait Zamartz_HTML_Template
 {
+
     /**
      * Generate the desktop and mobile column structure based on the defined parameters
      *
@@ -32,10 +30,10 @@ trait Zamartz_HTML_Template
         foreach ($page_structure as $data) {
             $class = array();
             if (isset($data['desktop_span']) && !empty($data['desktop_span'])) {
-                $class[] = 'woo-checkout-col-' . $data['desktop_span'];
+                $class[] = 'zamartz-col-' . $data['desktop_span'];
             }
             if (isset($data['mobile_span']) && !empty($data['mobile_span'])) {
-                $class[] = 'woo-checkout-col-mobile-' . $data['mobile_span'];
+                $class[] = 'zamartz-col-mobile-' . $data['mobile_span'];
             }
             $class_string = ' class="' . implode(' ', $class) . '"';
             echo '<div' . $class_string . '>';
@@ -76,23 +74,23 @@ trait Zamartz_HTML_Template
             $data_string = implode(' ', $data_params);
 
             if ($is_delete) {
-                $class = 'woo-checkout-accordion-delete ';
-                $toggle_indicator = '<button type="button" class="woo-checkout-toggle-indicator' . $closed . '"' . $aria_expanded . '>
+                $class = 'zamartz-accordion-delete ';
+                $toggle_indicator = '<button type="button" class="zamartz-toggle-indicator' . $closed . '"' . $aria_expanded . '>
 										' . $accordion_title . '
 									</button>
-									<button aria-label="Remove ' . wp_strip_all_tags($accordion_title) . '" type="button" class="woo-checkout-delete-accordion"></button>
+									<button aria-label="Remove ' . wp_strip_all_tags($accordion_title) . '" type="button" class="zamartz-delete-accordion"></button>
                                     ';
             } else {
-                $class = 'woo-checkout-accordion-simple ';
-                $toggle_indicator = '<button type="button" class="woo-checkout-toggle-indicator' . $closed . '"' . $aria_expanded . '>' . $accordion_title . '</button>';
+                $class = 'zamartz-accordion-simple ';
+                $toggle_indicator = '<button type="button" class="zamartz-toggle-indicator' . $closed . '"' . $aria_expanded . '>' . $accordion_title . '</button>';
             }
 
             echo '<div class="' . $class . $accordion_class . '">
-					<div class="woo-checkout-form-section"' . $data_string . '>
-						<p class="woo-checkout-panel-header">
+					<div class="zamartz-form-section"' . $data_string . '>
+						<p class="zamartz-panel-header">
 							' . $toggle_indicator . '
 						</p>
-						<div class="woo-checkout-form-table"' . $style . '>';
+						<div class="zamartz-form-table"' . $style . '>';
             $this->generate_form_table_html($table_section_array, $table_params);
             echo '</div>
 				</div>
@@ -166,12 +164,12 @@ trait Zamartz_HTML_Template
                 $row_html .= '</td></tr>';
             }
 
-            echo '<div class="woo-checkout-accordion-simple ' . $accordion_class . '">
-					<div class="woo-checkout-form-section"' . $data_string . '>
-						<p class="woo-checkout-panel-header">
-							<button type="button" class="woo-checkout-toggle-indicator"' . $aria_expanded . '>' . $title . '</button>
+            echo '<div class="zamartz-accordion-simple ' . $accordion_class . '">
+					<div class="zamartz-form-section"' . $data_string . '>
+						<p class="zamartz-panel-header">
+							<button type="button" class="zamartz-toggle-indicator"' . $aria_expanded . '>' . $title . '</button>
 						</p>
-						<div class="woo-checkout-form-table">
+						<div class="zamartz-form-table">
 							<table class="form-table">
 								<tbody>
 									' . $row_html . '
@@ -199,6 +197,7 @@ trait Zamartz_HTML_Template
         echo '<table class="form-table"><tbody>';
         $form_data = $table_params['form_data'];
         $key = isset($table_params['key']) ? $table_params['key'] : '';
+        $input_prefix = isset($table_params['input_prefix']) ? $table_params['input_prefix'] : '';
         foreach ($table_section_array as $section_index => $section_data) {
 
             $field_options = isset($section_data['field_options']) ? $section_data['field_options'] : array();
@@ -223,22 +222,23 @@ trait Zamartz_HTML_Template
                 $tooltip_id = $option_settings['name'];
                 $tooltip_id .= !empty($key) ? '_' . $key : '';
                 $tooltip_id_text = $tooltip_id . '_tooltip';
-                echo '<span role="tooltip" id="' . $tooltip_id_text . '" aria-label="' . $section_data['tooltip_desc'] . '" data-tip="' . $section_data['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>';
+                echo '<span role="tooltip" id="' . $tooltip_id_text . '" aria-label="' . $section_data['tooltip_desc'] . '" data-tip="' . $section_data['tooltip_desc'] . '" class="zamartz-help-tip"></span>';
                 $option_settings['tooltip_id_text'] = $tooltip_id_text;
             }
 
             $type = isset($section_data['type']) && !empty($section_data['type']) ? $section_data['type'] : '';
 
             $field_settings = array(
-                'title' => $section_title,                //Section title for "Aria label"
-                'key' => $key,                            //Current key of loop
+                'title' => $section_title,              //Section title for "Aria label"
+                'key' => $key,                          //Current key of loop
                 'is_multi' => $is_multi,                //Is multi?
                 'is_select2' => $is_select2,            //Is select2?
-                'form_data' => $form_data,                //Current form data retrieved from database
-                'section_type' => $section_type,         //The current section eg. Shipping|Billing|Zamartz Settings
-                'type' => $type,        //Field type to apply logic
-                'field_options' => $field_options,        //Field list
-                'option_settings' => $option_settings    //Additional settings
+                'input_prefix' => $input_prefix,        //Prefix to add prior to name
+                'form_data' => $form_data,              //Current form data retrieved from database
+                'section_type' => $section_type,        //The current section eg. Shipping|Billing|Zamartz Settings
+                'type' => $type,                        //Field type to apply logic
+                'field_options' => $field_options,      //Field list
+                'option_settings' => $option_settings   //Additional settings
             );
             if (isset($section_data['input_value'])) {
                 $field_settings['input_value'] = $section_data['input_value'];
@@ -273,7 +273,7 @@ trait Zamartz_HTML_Template
         $colspan = isset($row_head['colspan']) && !empty($row_head['colspan']) ? ' colspan="' . $row_head['colspan'] . '"' : '';
 
         $row_data = isset($table_section_array['row_data']) && !empty($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
-        echo '<div class="zamartz-wrap">
+        echo '<div class="zamartz-wrapper">
                 <table' . $class . '>
                     <thead>
                         <tr>
@@ -298,6 +298,36 @@ trait Zamartz_HTML_Template
         $table_html = ob_get_clean();
         return $table_html;
     }
+
+    /**
+     * Generate metabox content
+     * @param 	array	$meta_box_settings	    Settings to generate the meta box content
+     */
+    public function generate_metabox_html($meta_box_settings, $plugin_input_prefix)
+    {
+        ob_start();
+        echo '<div class="zamartz-wrapper" data-input_prefix="' . $plugin_input_prefix . '">';
+        foreach ($meta_box_settings as $settings) {
+            $class = isset($settings['class']) && !empty($settings['class']) ? $settings['class'] : '';
+            echo '<div class="zamartz-metabox-row ' . $class . '">';
+            if ($settings['title_location'] == 'top') {
+                echo '<div class="zamartz-metabox-top">' . $settings['title'] . '</div>';
+            } elseif ($settings['title_location'] == 'left') {
+                echo '<div class="zamartz-metabox-left">' . $settings['title'] . '</div>';
+            }
+            $this->get_field_settings($settings);
+            if ($settings['title_location'] == 'right') {
+                echo '<span class="zamartz-metabox-right">' . $settings['title'] . '</span>';
+            } elseif ($settings['title_location'] == 'bottom') {
+                echo '<div class="zamartz-metabox-bottom">' . $settings['title'] . '</div>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+        $metabox_html = ob_get_clean();
+        echo $metabox_html;
+    }
+
     /**
      * Get fieldset settings
      */
@@ -319,34 +349,34 @@ trait Zamartz_HTML_Template
 
         $field_options = isset($settings['field_options']) ? $settings['field_options'] : array();
         $form_data = isset($settings['form_data']) ? $settings['form_data'] : array();
-        $section_type = isset($settings['section_type']) ? $settings['section_type'] : array();
-
+        $section_type = isset($settings['section_type']) ? $settings['section_type'] : '';
 
         if ($is_label) {
             echo '<th tabindex="0" scope="row" class="titledesc">' . $settings['title'] . '</th>
 				<td>';
             if (isset($settings['tooltip_desc']) && !empty($settings['tooltip_desc'])) {
-                echo '<span aria-label="' . $settings['tooltip_desc'] . '" data-tip="' . $settings['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>';
+                echo '<span aria-label="' . $settings['tooltip_desc'] . '" data-tip="' . $settings['tooltip_desc'] . '" class="zamartz-help-tip"></span>';
             }
         }
 
         switch ($type) {
             case 'checkbox':
+                $input_prefix = isset($settings['input_prefix']) ? $settings['input_prefix'] : 'zamartz_admin_';
                 foreach ($field_options as $option_index => $option_data) {
-                    $input_name = "woo_checkout_{$section_type}{$option_index}";
+                    $input_name = $input_prefix . $section_type . $option_index;
 
                     if (!empty($key)) {
-                        $input_value = (isset($form_data["woo_checkout_{$section_type}{$option_index}"][$key]) && $form_data["woo_checkout_{$section_type}{$option_index}"][$key] == 'yes') ? true : false;
+                        $input_value = (isset($form_data[$input_name][$key]) && $form_data[$input_name][$key] == 'yes') ? true : false;
                         $tooltip_id = $input_name . '_' . $key;
                     } else {
                         $tooltip_id = $input_name;
-                        $input_value = (isset($form_data["woo_checkout_{$section_type}{$option_index}"]) && $form_data["woo_checkout_{$section_type}{$option_index}"] == 'yes') ? true : false;
+                        $input_value = (isset($form_data[$input_name]) && $form_data[$input_name] == 'yes') ? true : false;
                     }
                     $tooltip_id_text = ' id="' . $tooltip_id . '_tooltip" role="tooltip"';
 
                     if (is_array($option_data)) {
                         $option_label = $option_data['label'];
-                        $tooltip_span = isset($option_data['tooltip_desc']) ? '<span' . $tooltip_id_text . ' aria-label="' . $option_data['tooltip_desc'] . '" data-tip="' . $option_data['tooltip_desc'] . '" class="woo-checkout-help-tip"></span>' : "";
+                        $tooltip_span = isset($option_data['tooltip_desc']) ? '<span' . $tooltip_id_text . ' aria-label="' . $option_data['tooltip_desc'] . '" data-tip="' . $option_data['tooltip_desc'] . '" class="zamartz-help-tip"></span>' : "";
                         $desc = isset($option_data['desc']) ? '<p tabindex="0" class="description">' . $option_data['desc'] . '</p>' : "";
                     } else {
                         $option_label = $option_data;
@@ -358,7 +388,7 @@ trait Zamartz_HTML_Template
 					<fieldset>
 						' . $tooltip_span . '
 						<label for="' . $input_name . '">
-							<input aria-label="' . $option_label . '" type="checkbox" class="woo-checkout-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
+							<input aria-label="' . $option_label . '" type="checkbox" class="zamartz-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
 							<input aria-describedby="' . $tooltip_id . '" name="' . $input_name  . $add_input_name . '" type="hidden">' . $option_label . '
 						</label>
 						' . $desc . '
@@ -369,10 +399,10 @@ trait Zamartz_HTML_Template
                 $input_value = $settings['input_value'];
                 $option_settings = $settings['option_settings'];
                 $wrapper_class = isset($option_settings['wrapper']['class']) ? $option_settings['wrapper']['class'] : '';
-                $is_spinner_dashicon = isset($option_settings['is_spinner_dashicon']) ? $option_settings['is_spinner_dashicon'] : false;
                 if (!empty($wrapper_class)) {
                     echo '<div class="' . $wrapper_class . '">';
                 }
+                $is_spinner_dashicon = isset($option_settings['is_spinner_dashicon']) ? $option_settings['is_spinner_dashicon'] : false;
                 if ($is_spinner_dashicon) {
                     $dashicon = '<span class="dashicons dashicons-update spin" style="display: none;"></span>';
                 } else {
@@ -387,7 +417,7 @@ trait Zamartz_HTML_Template
                 $button_class = isset($option_settings['class']) ? $option_settings['class'] : '';
                 echo '<button type="button" class="' . $button_class . '"' . $data_params . '>' . $input_value . '</button>
 				' . $dashicon . '
-				<span tabindex="0" class="woo-checkout-message"></span>';
+				<span tabindex="0" class="zamartz-message"></span>';
                 if (!empty($wrapper_class)) {
                     echo '</div>';
                 }
@@ -397,7 +427,7 @@ trait Zamartz_HTML_Template
                 $option_settings = isset($settings['option_settings']) ? $settings['option_settings'] : array();
                 $button_class = isset($option_settings['class']) ? $option_settings['class'] : '';
                 echo '
-				<div class="notice notice-info woo-checkout-dismiss-notice">
+				<div class="notice notice-info zamartz-dismiss-notice">
 					<p>
 						' . $input_value . '
 						<button type="button" class="notice-dismiss ' . $button_class . '">
@@ -412,10 +442,15 @@ trait Zamartz_HTML_Template
                 $is_multi = isset($settings['is_multi']) ? $settings['is_multi'] : false;
 
                 $selected_value = isset($settings['input_value']) ? $settings['input_value'] : '';
+                $input_name = $option_settings['name'];
+                if (empty($selected_value) && !empty($key)) {
+                    $selected_value = (isset($form_data[$input_name][$key]) && $form_data[$input_name][$key] !== false) ? $form_data[$input_name][$key] : '';
+                } elseif (empty($selected_value) && empty($key)) {
+                    $selected_value = (isset($form_data[$input_name]) && $form_data[$input_name] !== false) ? $form_data[$input_name] : '';
+                }
 
                 $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
-
-                $input_name = $option_settings['name'] . $add_input_name;
+                $input_name .= $add_input_name;
 
                 if ($is_multi === true) {
                     $input_name .= '[]';
@@ -461,7 +496,17 @@ trait Zamartz_HTML_Template
 
                 $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
 
-                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $input_min . $input_max . ' name="' . $input_name . '" type="number" value="' . $settings['input_value'] . '">';
+                if (isset($settings['input_value'])) {
+                    $input_value = $settings['input_value'];
+                } elseif (isset($form_data) && !empty($key)) {
+                    $input_value = $form_data[$input_name][$key];
+                } elseif (isset($form_data) && empty($key)) {
+                    $input_value = $form_data[$input_name];
+                } else {
+                    $input_value = '';
+                }
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $input_min . $input_max . ' name="' . $input_name . '" type="number" value="' . $input_value . '">';
                 break;
             case 'input_text':
                 $title = $settings['title'];
@@ -473,7 +518,17 @@ trait Zamartz_HTML_Template
                 $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
                 $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
 
-                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="text" value="' . $settings['input_value'] . '">';
+                if (isset($settings['input_value'])) {
+                    $input_value = $settings['input_value'];
+                } elseif (isset($form_data) && !empty($key) && isset($form_data[$input_name][$key])) {
+                    $input_value = $form_data[$input_name][$key];
+                } elseif (isset($form_data) && empty($key) && isset($form_data[$input_name])) {
+                    $input_value = $form_data[$input_name];
+                } else {
+                    $input_value = '';
+                }
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="text" value="' . $input_value . '">';
                 break;
             case 'input_password':
                 $title = $settings['title'];
@@ -486,25 +541,46 @@ trait Zamartz_HTML_Template
                 $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
                 $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
 
-                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="password" value="' . $settings['input_value'] . '">
-				<button type="button" class="woo-checkout-dashicon-button dashicons dashicons-visibility" aria-expanded="false"></button>';
+                if (isset($settings['input_value'])) {
+                    $input_value = $settings['input_value'];
+                } elseif (isset($form_data) && !empty($key)) {
+                    $input_value = $form_data[$input_name][$key];
+                } elseif (isset($form_data) && empty($key)) {
+                    $input_value = $form_data[$input_name];
+                } else {
+                    $input_value = '';
+                }
+
+                echo '<input' . $tooltip_id_text . $required . ' aria-label="' . $title . '"' . $class . $read_only . ' name="' . $input_name . '" type="password" value="' . $input_value . '">
+				<button type="button" class="zamartz-dashicon-button dashicons dashicons-visibility" aria-expanded="false"></button>';
                 break;
             case 'toggle_switch':
                 $title = $settings['title'];
                 $option_settings = $settings['option_settings'];
-                $input_name = $option_settings['name'] . $add_input_name;
-                $btn_value = $settings['input_value'];
-                $input_value = (isset($btn_value) && $btn_value == 'yes') ? true : false;
+                $input_name = $option_settings['name'];
+                $class = isset($option_settings['class']) && $option_settings['class'] !== false ? ' ' . $option_settings['class'] : '';
+
+                if (isset($settings['input_value']) && $settings['input_value'] == 'yes') {
+                    $input_value = true;
+                } elseif (isset($settings['input_value']) && $settings['input_value'] == 'no') {
+                    $input_value = false;
+                } elseif (!isset($settings['input_value']) && !empty($key) && isset($form_data[$input_name][$key]) && $form_data[$input_name][$key] == 'yes') {
+                    $input_value = true;
+                } elseif (!isset($settings['input_value']) && empty($key) && isset($form_data[$input_name]) && $form_data[$input_name] == 'yes') {
+                    $input_value = true;
+                } else {
+                    $input_value = false;
+                }
+                $input_name .= $add_input_name;
 
                 $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
                 $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
-
                 echo '
 				<label class="switch">
-						<input' . $required . ' aria-label="' . $title . '" type="checkbox" class="woo-checkout-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
+						<input' . $required . ' aria-label="' . $title . '" type="checkbox" class="zamartz-checkbox' . $class . '"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
 						<span class="slider round"></span>
 						<input' . $tooltip_id_text . ' name="' . $input_name . '" type="hidden">
-				</label>';
+                </label>';
                 break;
             case 'notice_box':
                 $option_settings = isset($settings['option_settings']) ? $settings['option_settings'] : array();
@@ -514,9 +590,16 @@ trait Zamartz_HTML_Template
                 $notice_description = isset($option_settings['description']) ? $option_settings['description'] : '';
                 $notice_btn_link = isset($option_settings['btn_link']) ? $option_settings['btn_link'] : '';
                 $notice_btn_text = isset($option_settings['btn_text']) ? $option_settings['btn_text'] : '';
+                $notice_btn_class = isset($option_settings['btn_class']) ? ' ' . $option_settings['btn_class'] : '';
+                $data_params = '';
+                if (isset($option_settings['data-params']) && !empty($option_settings['data-params'])) {
+                    foreach ($option_settings['data-params'] as $data_key => $data_value) {
+                        $data_params .= ' data-' . $data_key . '= "' . $data_value . '"';
+                    }
+                }
                 echo '
 				<div class="zamartz-notice-box">
-					<div class="woo-checkout-notice notice-' . $notice_type . '">
+					<div class="zamartz-notice notice-' . $notice_type . '">
 						<p>
 							<strong>' . $notice_title . '</strong>
 						</p>
@@ -524,7 +607,7 @@ trait Zamartz_HTML_Template
 							' . $notice_description . '
 						</p>
 						<p class="zamartz-notice-box-btn">
-							<a class="button button-primary" href="' . $notice_btn_link . '">' . $notice_btn_text . '</a>
+							<a ' . $data_params . ' class="button button-primary' . $notice_btn_class . '" href="' . $notice_btn_link . '">' . $notice_btn_text . '</a>
 						</p>
 					</div>
 				</div>
@@ -538,7 +621,7 @@ trait Zamartz_HTML_Template
     }
 
     /**
-     * Get WooCheckout settings tab navigation
+     * Get Zamartz settings tab navigation
      * @param	array	$tab_list		    In-page sub menu navigation settings
      * @param	string	$current_tab		Current selected tab
      * @param	array	$section_list   	List to populate section navigation link
@@ -565,23 +648,114 @@ trait Zamartz_HTML_Template
                 echo '<a href="' . $url . '" class="nav-tab' . $tab_active_class . '">' . $tab_title . '</a>';
             }
             echo '</nav>';
-            $this->get_woo_sub_navigation($section_list, $url);
+            $this->get_zamartz_sub_navigation($section_list, $current_tab, $current_section, $url);
         }
     }
 
     /**
-     * Get WooCheckout settings tab subnav
+     * Get Zamartz settings tab subnav
      */
-    public function get_woo_sub_navigation($section_list, $tab_url)
+    public function get_zamartz_sub_navigation($section_list, $current_tab, $current_section, $tab_url)
     {
         if (is_array($section_list) && !empty($section_list)) {
-
-            echo '<ul class="subsubsub">';
-            foreach ($section_list as $menu_slug => $menu_name) {
+            echo '<ul class="subsubsub zamartz-sub-navigation">';
+            if (!isset($section_list[$current_tab]) || $section_list[$current_tab] == '') {
+                return;
+            }
+            foreach ($section_list[$current_tab] as $menu_slug => $menu_name) {
+                if ($menu_slug === $current_section) {
+                    $class = ' class="current"';
+                } else {
+                    $class = '';
+                }
                 $section_url = (!empty($menu_slug)) ? $tab_url . '&section=' .  $menu_slug : $tab_url;
-                echo '<li><a href="' . $section_url . '" class="current">' . $menu_name . '</a></li>';
+                echo '<li><a href="' . $section_url . '"' . $class . '>' . $menu_name . '</a></li>';
             }
             echo '</ul>';
         }
+    }
+
+    /**
+     * Add modal form for deactivation
+     */
+    public function get_deactivation_plugin_modal()
+    {
+        $screen = get_current_screen();
+        if ($screen->id != 'plugins' && $screen->id != 'plugins-network') {
+            return;
+        }
+
+        echo '
+		<div data-plugin="' . $this->plugin_url['base_plugin_name'] . '" class="zamartz-modal">
+		  <div class="zamartz-modal-content">
+                <div class="zamartz-modal-header">
+                    <span class="zamartz-modal-close">×</span>
+                    <h3>If you have a moment, please let us know why you are deactivating</h3>
+                </div>
+                <div class="zamartz-modal-body">
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="not_needed" type="radio" class="zamartz-checkbox">
+                            <span>I do not need this plugin any longer</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What changed?">
+                            </span>
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="better_plugin" type="radio" class="zamartz-checkbox">
+                            <span>I found a plugin that better fulfills my needs</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What is the alternative plugin\'s name?">
+                            </span>
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="temporary_fix" type="radio" class="zamartz-checkbox">
+                            <span>I only needed this for a short time / temporary fix</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What was the temporary need?">
+                            </span>
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="plugin_broke" type="radio" class="zamartz-checkbox">
+                            <span>This plugin broke my site when activated</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What version of wordpress/other-plugins/themes are you using?">
+                            </span>
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="plugin_stopped" type="radio" class="zamartz-checkbox">
+                            <span>The plugin stopped working at some point</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What did you do prior to it not working?">
+                            </span>
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input name="zamartz-deactivation-option" value="plugin_other" type="radio" class="zamartz-checkbox">
+                            <span>Other</span>
+                            <span class="zamartz-modal-input">
+                                <input type="text" name="zamartz-deactivation-answer" placeholder="What additional info can you provide to help us improve?">
+                            </span>
+                        </label>
+                    </p>
+                </div>
+                <div class="zamartz-modal-footer">
+                    <button data-action="' . $this->plugin_input_prefix . 'deactitvate_plugin" type="button" class="zamartz-submit-deactivate button button-default">
+                        Submit & Deactivate
+                        <span class="dashicons dashicons-update spin" style="display: none;"></span>
+                    </button>
+                    <button type="button" class="button button-primary zamartz-modal-close">Cancel</button>
+                </div>
+		    </div>
+		</div>';
     }
 }

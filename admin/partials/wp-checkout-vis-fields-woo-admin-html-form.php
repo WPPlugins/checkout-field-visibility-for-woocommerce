@@ -23,8 +23,8 @@ if ($this->plugin_api_version === 'Free') {
     $add_class = ' plugin-free-version';
 }
 ?>
-<div class="wwcvf<?php echo $add_class; ?>" data-section_type="<?php echo $this->section_type; ?>">
-    <div id="wwcvf-message"></div>
+<div class="zamartz-wrapper<?php echo $add_class; ?>" data-input_prefix="<?php echo $this->plugin_input_prefix; ?>" data-section_type="<?php echo $this->section_type; ?>">
+    <div id="zamartz-message"></div>
     <?php
     ob_start();
     $this->woo_checkout_generate_shipping_billing_html();

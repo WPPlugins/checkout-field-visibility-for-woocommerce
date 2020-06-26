@@ -21,6 +21,11 @@
  */
 class Woo_Checkout_Visibility_Front
 {
+    /**
+     * Incorporate the trait functionalities for Zamartz General in this class
+     * @see     zamartz/helper/trait-zamartz-general.php
+     */
+    use Zamartz_General;
 
     /**
      * Form settings data
@@ -45,18 +50,24 @@ class Woo_Checkout_Visibility_Front
      *
      * @since    1.0.0
      */
-    public function __construct()
+    public function __construct($core_instance)
     {
 
+        //Set plugin parameter information
+        $this->set_plugin_data($core_instance);
+
+        //Set plugin paid vs free information
+        $this->set_plugin_api_data();
+        
         //Filter Frontend
-        $hide_shipping_fields_toggle = get_option('woo_checkout_hide_shipping_fields_toggle');
+        $hide_shipping_fields_toggle = get_option("{$this->plugin_input_prefix}hide_shipping_fields_toggle");
         if ($hide_shipping_fields_toggle === 'yes') {
-            add_filter('woocommerce_shipping_fields', array($this, 'woo_checkout_hide_fields'), 20);
+            add_filter('woocommerce_shipping_fields', array($this, "{$this->plugin_input_prefix}hide_fields"), 20);
         }
 
-        $hide_billing_fields_toggle = get_option('woo_checkout_hide_billing_fields_toggle');
+        $hide_billing_fields_toggle = get_option("{$this->plugin_input_prefix}hide_billing_fields_toggle");
         if ($hide_billing_fields_toggle === 'yes') {
-            add_filter('woocommerce_billing_fields', array($this, 'woo_checkout_hide_fields'), 20);
+            add_filter('woocommerce_billing_fields', array($this, "{$this->plugin_input_prefix}hide_fields"), 20);
         }
     }
 
@@ -73,28 +84,28 @@ class Woo_Checkout_Visibility_Front
         $this->form_data = []; //clear data
 
         //Form account fields
-        $this->form_data["woo_checkout_{$section_type}_first_name"] = get_option("woo_checkout_{$section_type}_first_name");
-        $this->form_data["woo_checkout_{$section_type}_last_name"] = get_option("woo_checkout_{$section_type}_last_name");
-        $this->form_data["woo_checkout_{$section_type}_email_address"] = get_option("woo_checkout_{$section_type}_email_address");
-        $this->form_data["woo_checkout_{$section_type}_phone_number"] = get_option("woo_checkout_{$section_type}_phone_number");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name"] = get_option("{$this->plugin_input_prefix}{$section_type}_first_name");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_last_name"] = get_option("{$this->plugin_input_prefix}{$section_type}_last_name");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_email_address"] = get_option("{$this->plugin_input_prefix}{$section_type}_email_address");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_phone_number"] = get_option("{$this->plugin_input_prefix}{$section_type}_phone_number");
 
         //Form address fields
-        $this->form_data["woo_checkout_{$section_type}_company"] = get_option("woo_checkout_{$section_type}_company");
-        $this->form_data["woo_checkout_{$section_type}_address_line_1"] = get_option("woo_checkout_{$section_type}_address_line_1");
-        $this->form_data["woo_checkout_{$section_type}_address_line_2"] = get_option("woo_checkout_{$section_type}_address_line_2");
-        $this->form_data["woo_checkout_{$section_type}_country"] = get_option("woo_checkout_{$section_type}_country");
-        $this->form_data["woo_checkout_{$section_type}_state"] = get_option("woo_checkout_{$section_type}_state");
-        $this->form_data["woo_checkout_{$section_type}_city"] = get_option("woo_checkout_{$section_type}_city");
-        $this->form_data["woo_checkout_{$section_type}_postal_code"] = get_option("woo_checkout_{$section_type}_postal_code");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_company"] = get_option("{$this->plugin_input_prefix}{$section_type}_company");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_1"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_1");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_2"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_2");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_country"] = get_option("{$this->plugin_input_prefix}{$section_type}_country");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_state"] = get_option("{$this->plugin_input_prefix}{$section_type}_state");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_city"] = get_option("{$this->plugin_input_prefix}{$section_type}_city");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code"] = get_option("{$this->plugin_input_prefix}{$section_type}_postal_code");
 
         //Form conditions
-        $this->form_data["woo_checkout_{$section_type}_conditions"] = get_option("woo_checkout_{$section_type}_conditions");
-        $this->form_data["woo_checkout_{$section_type}_operator"] = get_option("woo_checkout_{$section_type}_operator");
-        $this->form_data["woo_checkout_{$section_type}_condition_subfield"] = get_option("woo_checkout_{$section_type}_condition_subfield");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_conditions"] = get_option("{$this->plugin_input_prefix}{$section_type}_conditions");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_operator"] = get_option("{$this->plugin_input_prefix}{$section_type}_operator");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_condition_subfield"] = get_option("{$this->plugin_input_prefix}{$section_type}_condition_subfield");
 
         //Form rule settings
-        $this->form_data["woo_checkout_{$section_type}_rule_set_priority"] = get_option("woo_checkout_{$section_type}_rule_set_priority");
-        $this->form_data["woo_checkout_{$section_type}_rule_toggle"] = get_option("woo_checkout_{$section_type}_rule_toggle");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_set_priority"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_set_priority");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_toggle"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_toggle");
     }
     /**
      * Unset checkout billing/shipping fields based on defined ruleset settings in admin
@@ -121,7 +132,7 @@ class Woo_Checkout_Visibility_Front
 
         if ($plugin_status === false) {
 
-            $array_key_list = array_keys($this->form_data["woo_checkout_{$section_type}_first_name"]);
+            $array_key_list = array_keys($this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name"]);
 
             $section_data = $this->get_section_data_array($section_type, $array_key_list[0]);
             
@@ -129,11 +140,11 @@ class Woo_Checkout_Visibility_Front
             return $this->woo_checkout_unset_field($section_data, $fields);
         }
 
-        $rule_set_priority = $this->sort_key_by_value_ascending($this->form_data["woo_checkout_{$section_type}_rule_set_priority"]);
+        $rule_set_priority = $this->sort_key_by_value_ascending($this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_set_priority"]);
         foreach ($rule_set_priority as $loop_index => $value) {
             $break_loop = false;
-            $rule_toggle = $this->form_data["woo_checkout_{$section_type}_rule_toggle"][$loop_index];
-            $condition_subfield = $this->form_data["woo_checkout_{$section_type}_condition_subfield"][$loop_index];
+            $rule_toggle = $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_toggle"][$loop_index];
+            $condition_subfield = $this->form_data["{$this->plugin_input_prefix}{$section_type}_condition_subfield"][$loop_index];
             if ($rule_toggle == 'yes' && !empty($condition_subfield)) {
                 //Stop other rules if current is toggled as yes
                 $break_loop = true;
@@ -142,8 +153,8 @@ class Woo_Checkout_Visibility_Front
             }
 
             //Check if current condition matches
-            $condition =  $this->form_data["woo_checkout_{$section_type}_conditions"][$loop_index];
-            $operator =  $this->form_data["woo_checkout_{$section_type}_operator"][$loop_index];
+            $condition =  $this->form_data["{$this->plugin_input_prefix}{$section_type}_conditions"][$loop_index];
+            $operator =  $this->form_data["{$this->plugin_input_prefix}{$section_type}_operator"][$loop_index];
 
             $is_condition_true = $this->woo_checkout_condition_check($condition, $operator, $condition_subfield);
 
@@ -170,8 +181,8 @@ class Woo_Checkout_Visibility_Front
      */
     public function get_plugin_status()
     {
-        $api_license_key = get_option('woo_checkout_api_license_key');
-        $api_get_response = get_option('woo_checkout_api_get_response');
+        $api_license_key = get_option("{$this->plugin_input_prefix}api_license_key");
+        $api_get_response = get_option("{$this->plugin_input_prefix}api_get_response");
         if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
             return true;
         } else {
@@ -185,17 +196,17 @@ class Woo_Checkout_Visibility_Front
     public function get_section_data_array($section_type, $loop_index = 0)
     {
         //Current loop section data
-        $section_data["{$section_type}_first_name"] = $this->form_data["woo_checkout_{$section_type}_first_name"][$loop_index];
-        $section_data["{$section_type}_last_name"] = $this->form_data["woo_checkout_{$section_type}_last_name"][$loop_index];
-        $section_data["{$section_type}_email"] = $this->form_data["woo_checkout_{$section_type}_email_address"][$loop_index];
-        $section_data["{$section_type}_phone"] = $this->form_data["woo_checkout_{$section_type}_phone_number"][$loop_index];
-        $section_data["{$section_type}_company"] = $this->form_data["woo_checkout_{$section_type}_company"][$loop_index];
-        $section_data["{$section_type}_address_1"] = $this->form_data["woo_checkout_{$section_type}_address_line_1"][$loop_index];
-        $section_data["{$section_type}_address_2"] = $this->form_data["woo_checkout_{$section_type}_address_line_2"][$loop_index];
-        $section_data["{$section_type}_country"] = $this->form_data["woo_checkout_{$section_type}_country"][$loop_index];
-        $section_data["{$section_type}_state"] = $this->form_data["woo_checkout_{$section_type}_state"][$loop_index];
-        $section_data["{$section_type}_city"] = $this->form_data["woo_checkout_{$section_type}_city"][$loop_index];
-        $section_data["{$section_type}_postcode"] = $this->form_data["woo_checkout_{$section_type}_postal_code"][$loop_index];
+        $section_data["{$section_type}_first_name"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name"][$loop_index];
+        $section_data["{$section_type}_last_name"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_last_name"][$loop_index];
+        $section_data["{$section_type}_email"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_email_address"][$loop_index];
+        $section_data["{$section_type}_phone"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_phone_number"][$loop_index];
+        $section_data["{$section_type}_company"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_company"][$loop_index];
+        $section_data["{$section_type}_address_1"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_1"][$loop_index];
+        $section_data["{$section_type}_address_2"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_2"][$loop_index];
+        $section_data["{$section_type}_country"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_country"][$loop_index];
+        $section_data["{$section_type}_state"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_state"][$loop_index];
+        $section_data["{$section_type}_city"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_city"][$loop_index];
+        $section_data["{$section_type}_postcode"] = $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code"][$loop_index];
         return $section_data;
     }
 

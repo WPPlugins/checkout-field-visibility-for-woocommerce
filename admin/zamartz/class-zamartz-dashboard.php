@@ -2,21 +2,11 @@
 
 /**
  * The Zamartz admin dashboard specific functionality of the plugin. 
- *
+ * The admin-specific functionality of the plugin.
+ * Defines the plugin name, version, and all Zamartz dashboard related functionality.
+ * 
  * @link       https://zamartz.com
  * @since      1.0.0
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
- */
-
-/**
- * The admin-specific functionality of the plugin.
- *
- * Defines the plugin name, version, and all Zamartz dashboard related functionality.
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
  * @author     Zachary Martz <zam@zamartz.com>
  */
 class Zamartz_Dashboard
@@ -46,8 +36,8 @@ class Zamartz_Dashboard
 	 */
 	public function init()
 	{
-
 		$is_remove_ads = apply_filters('zamartz_is_remove_ads', false);
+		$this->is_remove_ads = $is_remove_ads;
 		$addon_settings_array = apply_filters('zamartz_dashboard_accordion_settings', array());
 		$addon_page_content = apply_filters('zamartz_dashboard_accordion_information', array());
 
@@ -66,12 +56,12 @@ class Zamartz_Dashboard
 			foreach ($addon_settings_array as $addon_settings) {
 				$table_section_array['row_data'][] = $addon_settings;
 			}
-			$addon_settings_link = admin_url() . 'admin.php?page=zamartz-settings&tab=addons';
+			$addon_settings_link = admin_url() . 'admin.php?page=zamartz-settings&tab=addons&section=' . $this->get_plugin_section_slug();
 			$table_section_array['row_footer'] = array(
 				'is_link' => array(
 					'link' => $addon_settings_link,
 					'title' => __("Manage Add-ons", "wp-zamartz-admin"),
-					'alt' => __("Click to see all My AddOns settings", "wp-checkout-vis-fields-woo")
+					'alt' => __("Click to see all My AddOns settings", "wp-zamartz-admin")
 				)
 			);
 			ob_start();

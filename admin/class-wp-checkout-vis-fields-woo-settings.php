@@ -32,15 +32,6 @@ class Woo_Checkout_Visibility_Settings
     use Zamartz_General, Zamartz_HTML_Template;
 
     /**
-     * The version of this plugin.
-     *
-     * @since    1.0.0
-     * @access   private
-     * @var      string    $version    The current version of this plugin.
-     */
-    private $version;
-
-    /**
      * Form settings data
      *
      * @since    1.0.0
@@ -59,71 +50,19 @@ class Woo_Checkout_Visibility_Settings
     public $section_type;
 
     /**
-     * The purchase URL of the current plugin on Zamartz marketplace
-     *
-     * @since    1.0.0
-     * @access   public
-     * @var      string    $zamartz_plugin_url    Stores the Zamartz marketplace plugin URL
-     */
-    public $zamartz_plugin_url;
-
-    /**
      * Initialize the class and set its properties.
      *
      * @since    1.0.0
-     * @param      string    $plugin_name       The name of this plugin.
-     * @param      string    $version    		The version of this plugin.
-     * @param      array    $plugin_url    		The plugin url data.
+     * @param      object    $core_instance     The instance of Wp_Woo_Dis_Comments_And_Ratings class
      */
-    public function __construct($plugin_name, $version, $plugin_url, $plugin_display_name)
+    public function __construct($core_instance)
     {
-        $this->version = $version;
-        $this->plugin_name = $plugin_name;
-        $this->plugin_url = $plugin_url;
-        $this->plugin_display_name = $plugin_display_name;
 
-        $this->zamartz_plugin_url = 'https://zamartz.com/product/woocommerce-checkout-field-visibility/';
+        //Set plugin parameter information
+        $this->set_plugin_data($core_instance);
 
-        //Check if current plugin is paid or free
-        $api_license_key = get_option('woo_checkout_api_license_key');
-        $api_get_response = get_option('woo_checkout_api_get_response');
-        if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
-            $this->plugin_api_version = __("Paid", "wp-checkout-vis-fields-woo");
-            $this->plugin_api_authorization = __("Active", "wp-checkout-vis-fields-woo");
-            add_filter('zamartz_is_remove_ads', function () {
-                return true;
-            });
-        } else {
-            $this->plugin_api_version = __("Free", "wp-checkout-vis-fields-woo");
-            $this->plugin_api_authorization = '<a href="' . $this->zamartz_plugin_url . '">[' . __("Buy full version", "wp-checkout-vis-fields-woo") . ']</a>';
-        }
-
-        //Customize WP query
-        add_filter('posts_where', array($this, 'woo_checkout_set_post_where_wp_query'), 10, 2);
-
-        // Shipping section
-        $enable_shipping_section = get_option('woo_checkout_hide_shipping_fields_toggle');
-        if ($enable_shipping_section === false || $enable_shipping_section == 'yes') {
-            // Add menu item to WooCommerce settings
-            add_filter('woocommerce_get_sections_shipping', array($this, 'add_shipping_field_visibility_tab'));    //Add filter to define a shipping tab under Shipping section
-            add_filter('woocommerce_get_settings_shipping', array($this, 'woo_checkout_field_visibility_get_settings'), 10, 2); //Add filter to define custom settings for our added shipping and billing field visibility sections
-        }
-
-        // Billing Section
-        $enable_billing_section = get_option('woo_checkout_hide_billing_fields_toggle');
-        if ($enable_billing_section === false || $enable_billing_section == 'yes') {
-            // Add menu tab to WooCommerce settings
-            add_filter('woocommerce_settings_tabs_array', array($this, 'add_billing_field_visibility_tab'), 50);
-            add_action('woocommerce_settings_tabs_billing_field_visibility', array($this, 'get_woo_checkout_admin_fields_billing'));
-        }
-
-        // Add ajax functionality
-        add_action('wp_ajax_get_form_operator_dropdown_ajax', array($this, 'get_form_operator_dropdown_ajax'));
-        add_action('wp_ajax_woo_checkout_vis_field_form_data_ajax', array($this, 'woo_checkout_set_form_data_ajax'));
-        add_action('wp_ajax_woo_checkout_get_form_section_ajax', array($this, 'woo_checkout_get_form_section_ajax'));
-        add_action('wp_ajax_woo_checkout_product_variation', array($this, 'woo_checkout_get_select2_dropdown_ajax'));
-        add_action('wp_ajax_woo_checkout_coupon_is_applied', array($this, 'woo_checkout_get_select2_dropdown_ajax'));
-
+        //Set plugin paid vs free information
+        $this->set_plugin_api_data();
 
         if (class_exists('Wp_Woo_Main_Zamartz_Admin')) {
             require_once $this->plugin_url['admin_path'] . '/class-zamartz-admin-addons.php';
@@ -140,6 +79,39 @@ class Woo_Checkout_Visibility_Settings
             require_once $this->plugin_url['admin_path'] . '/class-zamartz-network-admin-addons.php';
             new Woo_Checkout_Network_Admin_Settings_Addons($this);
         }
+
+
+        //Add modal to plugin page
+        add_action('admin_footer', array($this, 'get_deactivation_plugin_modal'));
+
+        //Add modal to plugin page
+        add_action('wp_ajax_' . $this->plugin_input_prefix . 'deactitvate_plugin', array($this, 'zamartz_deactitvate_plugin'));
+
+        //Customize WP query
+        add_filter('posts_where', array($this, "{$this->plugin_input_prefix}set_post_where_wp_query"), 10, 2);
+
+        // Shipping section
+        $enable_shipping_section = get_option("{$this->plugin_input_prefix}hide_shipping_fields_toggle");
+        if ($enable_shipping_section === false || $enable_shipping_section == 'yes') {
+            // Add menu item to WooCommerce settings
+            add_filter('woocommerce_get_sections_shipping', array($this, 'add_shipping_field_visibility_tab'));    //Add filter to define a shipping tab under Shipping section
+            add_filter('woocommerce_get_settings_shipping', array($this, 'woo_checkout_field_visibility_get_settings'), 10, 2); //Add filter to define custom settings for our added shipping and billing field visibility sections
+        }
+
+        // Billing Section
+        $enable_billing_section = get_option("{$this->plugin_input_prefix}hide_billing_fields_toggle");
+        if ($enable_billing_section === false || $enable_billing_section == 'yes') {
+            // Add menu tab to WooCommerce settings
+            add_filter('woocommerce_settings_tabs_array', array($this, 'add_billing_field_visibility_tab'), 50);
+            add_action('woocommerce_settings_tabs_billing_field_visibility', array($this, "get_woo_checkout_admin_fields_billing"));
+        }
+
+        // Add ajax functionality
+        add_action("wp_ajax_get_form_operator_dropdown_ajax", array($this, 'get_form_operator_dropdown_ajax'));
+        add_action("wp_ajax_woo_checkout_vis_field_form_data_ajax", array($this, "woo_checkout_save_form_data_ajax"));
+        add_action("wp_ajax_woo_checkout_get_form_section_ajax", array($this, "woo_checkout_get_form_section_ajax"));
+        add_action("wp_ajax_woo_checkout_product_variation", array($this, "woo_checkout_get_select2_dropdown_ajax"));
+        add_action("wp_ajax_woo_checkout_coupon_is_applied", array($this, "woo_checkout_get_select2_dropdown_ajax"));
     }
 
     /**
@@ -194,31 +166,33 @@ class Woo_Checkout_Visibility_Settings
      */
     private function woo_checkout_set_form_data()
     {
+        //Set setting ignore list for paid vs free versions
+        $this->woo_checkout_set_ignore_list();
 
         $section_type = $this->section_type;
         //Form account fields
-        $this->form_data["woo_checkout_{$section_type}_first_name"] = get_option("woo_checkout_{$section_type}_first_name");
-        $this->form_data["woo_checkout_{$section_type}_last_name"] = get_option("woo_checkout_{$section_type}_last_name");
-        $this->form_data["woo_checkout_{$section_type}_email_address"] = get_option("woo_checkout_{$section_type}_email_address");
-        $this->form_data["woo_checkout_{$section_type}_phone_number"] = get_option("woo_checkout_{$section_type}_phone_number");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name"] = get_option("{$this->plugin_input_prefix}{$section_type}_first_name");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_last_name"] = get_option("{$this->plugin_input_prefix}{$section_type}_last_name");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_email_address"] = get_option("{$this->plugin_input_prefix}{$section_type}_email_address");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_phone_number"] = get_option("{$this->plugin_input_prefix}{$section_type}_phone_number");
 
         //Form address fields
-        $this->form_data["woo_checkout_{$section_type}_company"] = get_option("woo_checkout_{$section_type}_company");
-        $this->form_data["woo_checkout_{$section_type}_address_line_1"] = get_option("woo_checkout_{$section_type}_address_line_1");
-        $this->form_data["woo_checkout_{$section_type}_address_line_2"] = get_option("woo_checkout_{$section_type}_address_line_2");
-        $this->form_data["woo_checkout_{$section_type}_country"] = get_option("woo_checkout_{$section_type}_country");
-        $this->form_data["woo_checkout_{$section_type}_state"] = get_option("woo_checkout_{$section_type}_state");
-        $this->form_data["woo_checkout_{$section_type}_city"] = get_option("woo_checkout_{$section_type}_city");
-        $this->form_data["woo_checkout_{$section_type}_postal_code"] = get_option("woo_checkout_{$section_type}_postal_code");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_company"] = get_option("{$this->plugin_input_prefix}{$section_type}_company");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_1"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_1");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_2"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_2");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_country"] = get_option("{$this->plugin_input_prefix}{$section_type}_country");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_state"] = get_option("{$this->plugin_input_prefix}{$section_type}_state");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_city"] = get_option("{$this->plugin_input_prefix}{$section_type}_city");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code"] = get_option("{$this->plugin_input_prefix}{$section_type}_postal_code");
 
         //Form conditions
-        $this->form_data["woo_checkout_{$section_type}_conditions"] = get_option("woo_checkout_{$section_type}_conditions");
-        $this->form_data["woo_checkout_{$section_type}_operator"] = get_option("woo_checkout_{$section_type}_operator");
-        $this->form_data["woo_checkout_{$section_type}_condition_subfield"] = get_option("woo_checkout_{$section_type}_condition_subfield");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_conditions"] = get_option("{$this->plugin_input_prefix}{$section_type}_conditions");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_operator"] = get_option("{$this->plugin_input_prefix}{$section_type}_operator");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_condition_subfield"] = get_option("{$this->plugin_input_prefix}{$section_type}_condition_subfield");
 
         //Form rule settings
-        $this->form_data["woo_checkout_{$section_type}_rule_set_priority"] = get_option("woo_checkout_{$section_type}_rule_set_priority");
-        $this->form_data["woo_checkout_{$section_type}_rule_toggle"] = get_option("woo_checkout_{$section_type}_rule_toggle");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_set_priority"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_set_priority");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_toggle"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_toggle");
     }
 
     /**
@@ -228,9 +202,9 @@ class Woo_Checkout_Visibility_Settings
      */
     public function woo_checkout_generate_shipping_billing_html()
     {
-        if (!empty($this->form_data) && !empty($this->form_data["woo_checkout_{$this->section_type}_first_name"])) {
+        if (!empty($this->form_data) && !empty($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_first_name"])) {
             $loop = 1;
-            foreach ($this->form_data["woo_checkout_{$this->section_type}_first_name"] as $key => $value) {
+            foreach ($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_first_name"] as $key => $value) {
                 $this->woo_checkout_get_form_section($key, $loop);
                 $loop++;
             }
@@ -281,7 +255,7 @@ class Woo_Checkout_Visibility_Settings
                 ),
                 'row_footer' => array(
                     'is_link' => array(
-                        'link' => admin_url() . 'admin.php?page=zamartz-settings&tab=addons',
+                        'link' => admin_url() . 'admin.php?page=zamartz-settings&tab=addons&section=' . $this->get_plugin_section_slug(),
                         'title' => __("Settings", "wp-checkout-vis-fields-woo"),
                         'class' => ''
                     ),
@@ -293,7 +267,7 @@ class Woo_Checkout_Visibility_Settings
                         'value' => __("Save changes", "wp-checkout-vis-fields-woo"),
                     )
                 ),
-                'nonce' => wp_nonce_field('woo-checkout-settings', 'woo_checkout_settings_nonce', true, false)
+                'nonce' => wp_nonce_field('zamartz-settings', 'zamartz_settings_nonce', true, false)
             );
         $accordion_settings = array(
             'title' => __(ucfirst($this->section_type) . " Field Visibility Updates", "wp-checkout-vis-fields-woo"),
@@ -320,6 +294,7 @@ class Woo_Checkout_Visibility_Settings
         $table_params = array(
             'form_data' => $this->form_data,
             'section_type' => $this->section_type,
+            'input_prefix' => $this->plugin_input_prefix,
             'key' => $key,
         );
 
@@ -349,7 +324,7 @@ class Woo_Checkout_Visibility_Settings
                 'current_key' => $key,
                 'linked_class' => 'woo-checkout-form-rule-section'
             ),
-            'title' => __('Rule Set #') . '<span class="woo-checkout-loop-number">' . $loop . '</span>'
+            'title' => __('Rule Set #') . '<span class="zamartz-loop-number">' . $loop . '</span>'
         );
         $this->generate_accordion_html($accordion_settings, $table_section_array, $table_params);
     }
@@ -364,8 +339,8 @@ class Woo_Checkout_Visibility_Settings
     public function get_form_conditions($key)
     {
         $selected = '';
-        if (isset($this->form_data["woo_checkout_{$this->section_type}_conditions"][$key])) {
-            $selected = $this->form_data["woo_checkout_{$this->section_type}_conditions"][$key];
+        if (isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key])) {
+            $selected = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key];
         }
 
         $add_text = '';
@@ -379,7 +354,7 @@ class Woo_Checkout_Visibility_Settings
             'type' => 'select',
             'is_multi' => false,
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_conditions",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_conditions",
                 'class' => 'wc-enhanced-select woo-checkout-form-conditions',
             ),
             'field_options' => array(
@@ -410,9 +385,9 @@ class Woo_Checkout_Visibility_Settings
     {
         //Get form condition and operator information
         $selected = '';
-        if (empty($form_condition) && !empty($this->form_data) && isset($this->form_data["woo_checkout_{$this->section_type}_conditions"][$key]) && isset($this->form_data["woo_checkout_{$this->section_type}_operator"][$key])) {
-            $form_condition = $this->form_data["woo_checkout_{$this->section_type}_conditions"][$key];
-            $selected = $this->form_data["woo_checkout_{$this->section_type}_operator"][$key];
+        if (empty($form_condition) && !empty($this->form_data) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key]) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_operator"][$key])) {
+            $form_condition = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key];
+            $selected = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_operator"][$key];
         }
         if ($form_condition == 'order_total' || $form_condition == 'order_subtotal' || $form_condition == 'shipping_amount' || $form_condition == 'tax_amount') {
             return $this->get_form_operator_field_operators($selected, $key);
@@ -474,7 +449,7 @@ class Woo_Checkout_Visibility_Settings
             'input_value' => $selected,
             'key' => $key,
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_operator",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_operator",
                 'class' => 'wc-enhanced-select',
             ),
             'field_options' => array(
@@ -504,7 +479,7 @@ class Woo_Checkout_Visibility_Settings
             'key' => $key,
             'input_value' => $selected,
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_operator",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_operator",
                 'class' => 'wc-enhanced-select',
             ),
             'field_options' => array(
@@ -531,7 +506,7 @@ class Woo_Checkout_Visibility_Settings
             'key' => $key,
             'input_value' => $selected,
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_operator",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_operator",
                 'class' => 'wc-enhanced-select',
             ),
             'field_options' => array(
@@ -553,11 +528,11 @@ class Woo_Checkout_Visibility_Settings
     {
 
         $subfield_value = '';
-        if (empty($form_condition) && !empty($this->form_data) && isset($this->form_data["woo_checkout_{$this->section_type}_conditions"][$key]) && isset($this->form_data["woo_checkout_{$this->section_type}_operator"][$key])) {
-            $form_condition = $this->form_data["woo_checkout_{$this->section_type}_conditions"][$key];
+        if (empty($form_condition) && !empty($this->form_data) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key]) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_operator"][$key])) {
+            $form_condition = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_conditions"][$key];
         }
-        if (!empty($form_condition) && !empty($this->form_data) && isset($this->form_data["woo_checkout_{$this->section_type}_condition_subfield"][$key]) && isset($this->form_data["woo_checkout_{$this->section_type}_operator"][$key])) {
-            $subfield_value = $this->form_data["woo_checkout_{$this->section_type}_condition_subfield"][$key];
+        if (!empty($form_condition) && !empty($this->form_data) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_condition_subfield"][$key]) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_operator"][$key])) {
+            $subfield_value = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_condition_subfield"][$key];
         }
         switch ($form_condition) {
             case 'order_total':
@@ -567,7 +542,7 @@ class Woo_Checkout_Visibility_Settings
                     'tooltip_desc' => __("Conditional logic is applied based on the Orders Grand Total Amount", "wp-checkout-vis-fields-woo"),
                     'type' => 'input_number',
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'min' => 0
                     ),
                     'input_value' => $subfield_value
@@ -580,7 +555,7 @@ class Woo_Checkout_Visibility_Settings
                     'tooltip_desc' => __("Conditional logic is applied based on the Orders Subtotal before taxes, shipping and fees are applied.", "wp-checkout-vis-fields-woo"),
                     'type' => 'input_number',
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'min' => 0
                     ),
                     'input_value' => $subfield_value
@@ -593,7 +568,7 @@ class Woo_Checkout_Visibility_Settings
                     'tooltip_desc' => __("Conditional logic is applied based on the shipping amount that is applied to the order", "wp-checkout-vis-fields-woo"),
                     'type' => 'input_number',
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'min' => 0
                     ),
                     'input_value' => $subfield_value
@@ -606,7 +581,7 @@ class Woo_Checkout_Visibility_Settings
                     'tooltip_desc' => __("Conditional logic is applied based on the tax amount that is applied to the order", "wp-checkout-vis-fields-woo"),
                     'type' => 'input_number',
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'min' => 0
                     ),
                     'input_value' => $subfield_value
@@ -624,7 +599,7 @@ class Woo_Checkout_Visibility_Settings
                     'is_select2' => false,
                     'input_value' => $subfield_value,
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'class' => 'wc-enhanced-select',
                     ),
                     'field_options' => array()
@@ -643,7 +618,7 @@ class Woo_Checkout_Visibility_Settings
                     'is_multi' => true,
                     'is_select2' => true,
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'class' => 'wc-product-search',
                         'data-params' => array(
                             'action'  => 'woocommerce_json_search_products',
@@ -670,10 +645,10 @@ class Woo_Checkout_Visibility_Settings
                     'is_multi' => true,
                     'is_select2' => true,
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
-                        'class' => 'woo-checkout-select2-search-dropdown',
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
+                        'class' => 'zamartz-select2-search-dropdown',
                         'data-params' => array(
-                            'action'  => 'woo_checkout_product_variation',
+                            'action'  => "{$this->plugin_input_prefix}product_variation",
                             'type'  => 'product_variation',
                             'minimum_input_length'  => 4,
                             'limit' => $search_limit
@@ -698,7 +673,7 @@ class Woo_Checkout_Visibility_Settings
                     'is_multi' => true,
                     'is_select2' => false,
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                         'class' => 'wc-enhanced-select',
                     ),
                     'field_options' => array(),
@@ -719,10 +694,10 @@ class Woo_Checkout_Visibility_Settings
                     'is_multi' => true,
                     'is_select2' => true,
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
-                        'class' => 'woo-checkout-select2-search-dropdown',
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
+                        'class' => 'zamartz-select2-search-dropdown',
                         'data-params' => array(
-                            'action'  => 'woo_checkout_coupon_is_applied',
+                            'action'  => "{$this->plugin_input_prefix}coupon_is_applied",
                             'type'  => 'shop_coupon',
                             'minimum_input_length'  => 4,
                             'limit' => $search_limit
@@ -747,7 +722,7 @@ class Woo_Checkout_Visibility_Settings
                     'tooltip_desc' => __("Conditional logic is applied based on the Orders Grand Total Amount", "wp-checkout-vis-fields-woo"),
                     'type' => 'input_number',
                     'option_settings' => array(
-                        'name' => "woo_checkout_{$this->section_type}_condition_subfield",
+                        'name' => "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield",
                     ),
                     'input_value' => $subfield_value
                 );
@@ -769,8 +744,8 @@ class Woo_Checkout_Visibility_Settings
     {
 
         $ruleset_value = '';
-        if (!empty($this->form_data) && isset($this->form_data["woo_checkout_{$this->section_type}_rule_set_priority"][$key])) {
-            $ruleset_value = $this->form_data["woo_checkout_{$this->section_type}_rule_set_priority"][$key];
+        if (!empty($this->form_data) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_rule_set_priority"][$key])) {
+            $ruleset_value = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_rule_set_priority"][$key];
         }
         return array(
             'key' => $key,
@@ -778,7 +753,7 @@ class Woo_Checkout_Visibility_Settings
             'tooltip_desc' => "When use the Rule Set Priority will allow you to reorder the Rules you have created. Rule set priority must be set to a numeric value, the first used being '0' all rules not set will follow the order they were created.",
             'type' => 'input_number',
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_rule_set_priority",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_rule_set_priority",
                 'class' => 'woo-checkout-rule-set-priority',
                 'min' => 0
             ),
@@ -796,8 +771,8 @@ class Woo_Checkout_Visibility_Settings
     public function get_form_stop_other_rules($key)
     {
         $rulebtn_value = 'no';
-        if (!empty($this->form_data) && isset($this->form_data["woo_checkout_{$this->section_type}_rule_toggle"][$key])) {
-            $rulebtn_value = $this->form_data["woo_checkout_{$this->section_type}_rule_toggle"][$key];
+        if (!empty($this->form_data) && isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_rule_toggle"][$key])) {
+            $rulebtn_value = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_rule_toggle"][$key];
         }
         return array(
             'key' => $key,
@@ -805,12 +780,11 @@ class Woo_Checkout_Visibility_Settings
             'tooltip_desc' => 'When selected this will prevent any other rule-sets from applying if this one is applicable. If this is set on multiple rule-sets the one higher in the list will take precedence.',
             'type' => 'toggle_switch',
             'option_settings' => array(
-                'name' => "woo_checkout_{$this->section_type}_rule_toggle",
+                'name' => "{$this->plugin_input_prefix}{$this->section_type}_rule_toggle",
             ),
             'input_value' => $rulebtn_value
         );
     }
-
 
     /**
      * Ajax functionality to validate form nonce and saving the form into the options table. 
@@ -818,13 +792,14 @@ class Woo_Checkout_Visibility_Settings
      *
      * @since    1.0.0
      */
-    public function woo_checkout_set_form_data_ajax()
+    public function woo_checkout_save_form_data_ajax()
     {
         $form_data = filter_input(INPUT_POST, 'form_data', FILTER_SANITIZE_STRING);
         parse_str($form_data, $postArray);
 
-        if (!wp_verify_nonce(wp_unslash($postArray['woo_checkout_settings_nonce']), 'woo-checkout-settings')) {
+        if (!wp_verify_nonce(wp_unslash($postArray['zamartz_settings_nonce']), 'zamartz-settings')) {
             echo json_encode(array('status' => false, 'message' => __('Nonce could not be verified!')));
+            die();
         }
         global $wpdb;
 
@@ -835,22 +810,12 @@ class Woo_Checkout_Visibility_Settings
             $section_type = filter_input(INPUT_POST, 'section_type', FILTER_SANITIZE_STRING);
             $this->section_type = $section_type;
         }
-
-        $ignore_list = array(
-            "woo_checkout_settings_nonce",
-        );
-
-        if ($this->plugin_api_version === 'Free') {
-            $ignore_list[] = "woo_checkout_{$this->section_type}_conditions";
-            $ignore_list[] = "woo_checkout_{$this->section_type}_operator";
-            $ignore_list[] = "woo_checkout_{$this->section_type}_condition_subfield";
-            $ignore_list[] = "woo_checkout_{$this->section_type}_rule_set_priority";
-            $ignore_list[] = "woo_checkout_{$this->section_type}_rule_toggle";
-        }
+        
+        //Set setting ignore list for paid vs free versions
+        $this->woo_checkout_set_ignore_list();
 
         foreach ($postArray as $key => $data) {
-
-            if (empty($key) || strpos($key, "woo_checkout_{$this->section_type}") === false || in_array($key, $ignore_list)) {
+            if (empty($key) || strpos($key, $this->plugin_input_prefix) === false || (!empty($this->ignore_list) && in_array($key, $this->ignore_list))) {
                 continue;
             }
 
@@ -870,7 +835,7 @@ class Woo_Checkout_Visibility_Settings
             update_option($key, $data);
             if (!empty($wpdb->last_error)) {
                 $error = true;
-                $key_name = ucfirst(str_replace(array("woo_checkout_{$this->section_type}_", '_'), array('', ' '), $key));
+                $key_name = ucfirst(str_replace(array("{$this->plugin_input_prefix}{$this->section_type}_", '_'), array('', ' '), $key));
                 $message = 'There was a problem while updating the option for "' . $key_name . '"';
                 $class = 'error inline';
                 break;
@@ -1143,11 +1108,26 @@ class Woo_Checkout_Visibility_Settings
      */
     public function get_select_dropdown_limit()
     {
-        $limit = get_option('woo_checkout_results_returned');
+        $limit = get_option("{$this->plugin_input_prefix}results_returned");
         if (!empty($limit) && $limit != 0) {
             return $limit;
         } else {
             return 7;
+        }
+    }
+
+    /**
+     * Define ignore list to restrict users from updating paid feature settings
+     */
+    public function woo_checkout_set_ignore_list()
+    {
+        //Set ignore list for paid features
+        if ($this->plugin_api_version === 'Free') {
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_conditions";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_operator";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_rule_set_priority";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_rule_toggle";
         }
     }
 }

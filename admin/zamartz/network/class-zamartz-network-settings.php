@@ -2,21 +2,11 @@
 
 /**
  * The network admin settings specific functionality of the plugin. 
+ * The admin-specific functionality of the plugin.
+ * Defines the functionality for zamartz network admin
  *
  * @link       https://zamartz.com
  * @since      1.0.0
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
- */
-
-/**
- * The admin-specific functionality of the plugin.
- *
- * Defines the functionality for zamartz network admin
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
  * @author     Zachary Martz <zam@zamartz.com>
  */
 class Zamartz_Network_Settings
@@ -65,7 +55,6 @@ class Zamartz_Network_Settings
 			),
 		);
 
-		
 		$current_tab = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_STRING);
 		if (empty($current_tab)) {
 			$current_tab = 'extensions';

@@ -48,27 +48,26 @@ class Woo_Checkout_Network_Admin_Settings_Addons
      *
      * @since    1.0.0
      */
-    public function __construct($woo_checkout_settings_instance)
+    public function __construct($settings_instance)
     {
 
         //Define plugin paramters
-        $instance = new stdClass;
-        $instance->plugin_url = $woo_checkout_settings_instance->plugin_url;
-        $instance->plugin_name = $woo_checkout_settings_instance->plugin_name;
-        $instance->plugin_display_name = $woo_checkout_settings_instance->plugin_display_name;
 
-        $this->zamartz_plugin_url = $woo_checkout_settings_instance->zamartz_plugin_url;
+        $this->zamartz_plugin_url = $settings_instance->zamartz_plugin_url;
 
-        //Get plugin API version
-        if ($this->is_any_site_plugin_paid_zamartz()) {
-            $instance->plugin_api_version = 'Paid';
-            $instance->plugin_api_authorization = 'Active';
-        } else {
-            $instance->plugin_api_version = 'Free';
-            $instance->plugin_api_authorization = '<a href="' . $this->zamartz_plugin_url . '">[' . __("Buy full version", "wp-checkout-vis-fields-woo") . ']</a>';
-        }
+        $this->set_plugin_data($settings_instance);
 
-        $this->set_plugin_data($instance);
+        //Set plugin paid vs free information
+        $this->set_plugin_api_data();
+
+        //Add filter to display information for network dashboard
+        add_filter('zamartz_network_dashboard_accordion_information', array($this, 'get_network_dashboard_information'), 10, 1);
+
+        //Add filter to display dashboard accordion for network dashboard
+        add_filter('zamartz_network_dashboard_accordion_settings', array($this, 'get_network_dashboard_settings'), 10, 1);
+
+        //Add filter to display add-on site list
+        add_filter('zamartz_network_dashboard_active_addons_site_list', array($this, 'set_active_addons_site_list'), 10, 1);
 
         //Content display settings for Network Admin add-ons page
         add_action('zamartz_network_addon_settings', array($this, 'get_network_addon_settings'), 10, 1);
@@ -80,13 +79,10 @@ class Woo_Checkout_Network_Admin_Settings_Addons
         add_action('wp_ajax_woo_checkout_get_network_api_status_ajax', array($this, 'get_network_api_status_ajax'));
 
         //Add ajax action to save form data
-        add_action('wp_ajax_woo_checkout_network_addon_form_data_ajax', array($this, 'save_form_data_ajax'));
-
-        //Add filter to display information for network dashboard
-        add_filter('zamartz_network_dashboard_accordion_information', array($this, 'get_network_dashboard_information'), 10, 1);
-
-        //Add filter to display dashboard accordion for network dashboard
-        add_filter('zamartz_network_dashboard_accordion_settings', array($this, 'get_network_dashboard_settings'), 10, 1);
+        add_action('wp_ajax_woo_checkout_network_addon_form_data_ajax', array($this, 'save_network_form_data_ajax'));
+        
+        //Add ajax action to fire google anayltics event on review now button click
+        add_action('wp_ajax_zamartz_review_now_ajax', array($this, 'zamartz_review_now_ajax'));
 
         if ($this->plugin_api_version === 'Paid') {
             add_filter('zamartz_network_is_remove_ads', function () {
@@ -102,10 +98,12 @@ class Woo_Checkout_Network_Admin_Settings_Addons
      */
     public function get_network_dashboard_information($dashboard_information)
     {
-        $dashboard_information = array(
-            'title' => __('Dashboard', "wp-checkout-vis-fields-woo"),
-            'description' => __("This dashboard will show all of the most recent update and activity for the ZAMARTZ family of Wordpress extensions.", "wp-checkout-vis-fields-woo")
-        );
+        if (empty($dashboard_information)) {
+            $dashboard_information = array(
+                'title' => __('Dashboard', "wp-checkout-vis-fields-woo"),
+                'description' => __("This dashboard will show all of the most recent update and activity for the ZAMARTZ family of Wordpress extensions.", "wp-checkout-vis-fields-woo")
+            );
+        }
         return $dashboard_information;
     }
 
@@ -114,80 +112,23 @@ class Woo_Checkout_Network_Admin_Settings_Addons
      * 
      * @since   1.0.0
      */
-    public function get_network_dashboard_settings($html_content)
+    public function get_network_dashboard_settings($table_section_array)
     {
-        if ($this->plugin_api_version !== 'Paid') {
-            // Check if paid feature
-
-            $addon_settings_link = network_admin_url() . 'admin.php?page=zamartz-network-settings&tab=addons';
-            $image_url = '<a href="' . $addon_settings_link . '">
+        $plugin_info = $this->get_plugin_info();
+        $addon_settings_link = network_admin_url() . 'admin.php?page=zamartz-network-settings&tab=addons';
+        $image_url = '<a href="' . $addon_settings_link . '">
                 <img title="' . $this->plugin_display_name . '" alt="Thumbnail for ' . $this->plugin_display_name . ', click for settings" src="' . $this->plugin_url['image_url'] . '/dashboard-default.png">
             </a>';
-            $feed_title = '<a alt="Title for ' . $this->plugin_display_name . ', click for settings" href="' . $addon_settings_link . '">' . $this->plugin_display_name . '</a>';
-            $table_section_array['row_data'][] = array(
-                'data' => array(
-                    $image_url,
-                    '<p class="feed-item-title">' . $feed_title . '</p>
-                    <p tabindex="0">Some description</p>',
-                ),
-                'row_class' => 'feed-row-content',
-            );
-            $table_section_array['row_footer'] = array(
-                'is_link' => array(
-                    'link' => $addon_settings_link,
-                    'title' => __("Manage Add-ons", "wp-checkout-vis-fields-woo"),
-                    'alt' => __("Click to see all {$this->plugin_display_name} settings", "wp-checkout-vis-fields-woo"),
-                )
-            );
-            $accordion_settings = array(
-                'type' => 'simple_accordion',
-                'accordion_class' => '',
-                'title' => __("My AddOns", "wp-checkout-vis-fields-woo")
-            );
-
-            ob_start();
-            $this->generate_accordion_html($accordion_settings, $table_section_array);
-            $html_content .= ob_get_clean();
-        }
-
-        //Define settings for Add-on network dashboard accordion
-        $domain_list = get_sites();
-        $table_section_array = array('row_data');
-        foreach ($domain_list as $domain) {
-            $domain_url = $domain->domain . $domain->path;
-            $blog_id = $domain->blog_id;
-            $blog_details = get_blog_details(array('blog_id' => $blog_id));
-
-            //Add logic to test for plugin active state for the respective blog
-            if ($blog_details->deleted || !$this->is_plugin_active_zamartz($blog_id)) {
-                continue;
-            }
-
-            $title = $blog_details->blogname;
-
-            $settings_url = '//' . $domain_url . 'wp-admin/admin.php?page=zamartz-settings&tab=addons';
-
-            $table_section_array['row_data'][] = array(
-                'data' => array(
-                    '<strong>' . __($title . ' (' . $domain_url . ')', "wp-checkout-vis-fields-woo") . '</strong>',
-                    '<a href="' . $settings_url . '">' . __("Site Settings", "wp-checkout-vis-fields-woo") . '</a>',
-                ),
-            );
-        }
-
-        if (empty($table_section_array['row_data'])) {
-            return '';
-        }
-
-        $accordion_settings = array(
-            'type' => 'simple_accordion',
-            'accordion_class' => 'site-active-add-ons',
-            'title' => __("Site with Active Add-ons", "wp-checkout-vis-fields-woo")
+        $feed_title = '<a alt="Title for ' . $this->plugin_display_name . ', click for settings" href="' . $addon_settings_link . '">' . $this->plugin_display_name . '</a>';
+        $table_section_array['row_data'][] = array(
+            'data' => array(
+                $image_url,
+                '<p class="feed-item-title">' . $feed_title . '</p>
+                 <p tabindex="0">' . $plugin_info['Description'] . '</p>',
+            ),
+            'row_class' => 'feed-row-content',
         );
-        ob_start();
-        $this->generate_accordion_html($accordion_settings, $table_section_array);
-        $html_content .= ob_get_clean();
-        return $html_content;
+        return $table_section_array;
     }
 
     /**
@@ -197,10 +138,13 @@ class Woo_Checkout_Network_Admin_Settings_Addons
      */
     public function get_network_addon_information($addon_information)
     {
-        $addon_information = array(
-            'title' => $this->plugin_display_name,
-            'description' => __("This dashboard will allow you to quickly manage high-level features of this add-on and see global use of API keys", "wp-checkout-vis-fields-woo")
-        );
+        if ($this->plugin_api_version === 'Paid' && empty($addon_information)) {
+
+            $addon_information = array(
+                'title' => $this->plugin_display_name,
+                'description' => __("This dashboard will allow you to quickly manage high-level features of this add-on and see global use of API keys", "wp-checkout-vis-fields-woo")
+            );
+        }
         return $addon_information;
     }
 
@@ -211,16 +155,17 @@ class Woo_Checkout_Network_Admin_Settings_Addons
      */
     public function get_network_addon_settings($addon_settings)
     {
+        $plugin_section_slug = $this->get_plugin_section_slug();
 
         if ($this->plugin_api_version !== 'Paid') {
-            $addon_settings[] = array(
+            $addon_settings[$plugin_section_slug][] = array(
                 'row_field_settings' => $this->get_paid_addons_notice_box_settings(),
                 'page_structure' => array(
                     'desktop_span' => '50',
                     'mobile_span' => '100',
                 ),
             );
-            $addon_settings[] = array(
+            $addon_settings[$plugin_section_slug][] = array(
                 'row_field_settings' => $this->get_zamartz_review_notice_box_settings(),
                 'page_structure' => array(
                     'desktop_span' => '50',
@@ -239,10 +184,10 @@ class Woo_Checkout_Network_Admin_Settings_Addons
             'mobile_span' => '100',
         );
 
-        $addon_settings[] = $content_array;
+        $addon_settings[$plugin_section_slug][] = $content_array;
 
         //Get sidebar settings
-        $addon_settings[] = $this->get_sidebar_settings();
+        $addon_settings[$plugin_section_slug]['sidebar-settings'] = $this->get_network_admin_sidebar_settings();
 
         return $addon_settings;
     }
@@ -295,7 +240,7 @@ class Woo_Checkout_Network_Admin_Settings_Addons
                     'type' => '',
                     'additional_content' => '
                     <div class="additional-content">
-                        <a href="' . $admin_url . 'admin.php?page=zamartz-settings&tab=addons">
+                        <a href="' . $admin_url . 'admin.php?page=zamartz-settings&tab=addons&section=' . $this->get_plugin_section_slug() . '">
                         ' . __("[Network activated]", "wp-checkout-vis-fields-woo") . '
                         </a>
                     </div>'
@@ -315,7 +260,7 @@ class Woo_Checkout_Network_Admin_Settings_Addons
                     'type' => '',
                     'additional_content' => '
                     <div class="additional-content">
-                        <a href="' . $admin_url . 'admin.php?page=zamartz-settings&tab=addons&accordion=license">
+                        <a href="' . $admin_url . 'admin.php?page=zamartz-settings&tab=addons&accordion=license&section=' . $this->get_plugin_section_slug() . '">
                         ' . __("[Site activated]", "wp-checkout-vis-fields-woo") . '
                         </a>
                     </div>'
@@ -365,7 +310,7 @@ class Woo_Checkout_Network_Admin_Settings_Addons
                     'tooltip_desc' => __("Enabling this will create a debug log for each time the activation status cron job is run. Turning off will delete the log.", "wp-checkout-vis-fields-woo"),
                     'type' => 'toggle_switch',
                     'option_settings' => array(
-                        'name' => "woo_checkout_cron_log",
+                        'name' => $this->plugin_input_prefix . "cron_log",
                     ),
                     'input_value' => $cron_log,
                     'additional_content' => '
@@ -391,233 +336,16 @@ class Woo_Checkout_Network_Admin_Settings_Addons
     }
 
     /**
-     * Generates the sidebar for Add-on settings
-     *
-     * @since   1.0.0
-     */
-    public function get_sidebar_settings()
-    {
-
-        $network_api_status_data = get_option('woo_checkout_network_admin_api_status');
-
-        if ($network_api_status_data === false) {
-            $total_activations = '-';
-            $activations_remaining = '-';
-            $count_updated = '-';
-            $add_accordion_class = ' woo-checkout-get-api-data';
-        } else {
-            $total_activations = $network_api_status_data['total_activations'];
-            $activations_remaining = $network_api_status_data['activations_remaining'];
-            $count_updated = $network_api_status_data['count_updated'];
-            $add_accordion_class = '';
-        }
-
-        //Define type of accordion with relevant information
-        $accordion_settings = array(
-            'type' => 'save_footer',
-            'accordion_class' => 'woo-checkout-accordion-sidebar' . $add_accordion_class,
-            'form_section_data' => array(
-                'toggle' => 'affix'
-            ),
-            'title' => __("WooCheckout Field Visibility Status", "wp-checkout-vis-fields-woo")
-        );
-        //Define data to display inside the accordion
-
-        $table_section_array =
-            array(
-                'row_data' => array(
-                    array(
-                        'data' => array(
-                            __("API Keys Used:", "wp-checkout-vis-fields-woo"),
-                            $total_activations
-                        ),
-                        'row_id' => 'woo-checkout-api-key-used',
-                        'tabindex' => 0
-                    ),
-                    array(
-                        'data' => array(
-                            __("API Keys Available:", "wp-checkout-vis-fields-woo"),
-                            $activations_remaining
-                        ),
-                        'row_id' => 'woo-checkout-api-key-available',
-                        'tabindex' => 0
-                    ),
-                    array(
-                        'data' => array(
-                            __("API Key Count Updated:", "wp-checkout-vis-fields-woo"),
-                            '<span class="woo-checkout-text-red">' . $count_updated . '</span>' .
-                                '<span tabindex="0" aria-label="API Active count refresh, clicking this button will refresh the status of all api keys" id="woo-checkout-api-key-refresh" class="dashicons dashicons-update"></span>',
-                        ),
-                        'row_id' => 'woo-checkout-api-key-count-update',
-                        'tabindex' => 0
-                    ),
-                ),
-                'row_footer' => array(
-                    'is_button' => array(
-                        'name' => 'save',
-                        'type' => 'submit',
-                        'action' => 'woo_checkout_network_addon_form_data_ajax',
-                        'class' => 'button button-primary button-large',
-                        'value' => __("Save changes", "wp-checkout-vis-fields-woo"),
-                    )
-                ),
-                'nonce' => wp_nonce_field('woo-checkout-settings', 'woo_checkout_settings_nonce')
-            );
-
-        //Define page structure
-        $page_structure = array(
-            'desktop_span' => '25',
-            'mobile_span' => '100',
-        );
-
-        return array(
-            'accordion_settings' => $accordion_settings,
-            'table_section_array' => $table_section_array,
-            'page_structure' => $page_structure,
-        );
-    }
-
-    /**
-     * Get API key data for used and available keys
-     * 
-     * @since   1.0.0
-     */
-    public function get_network_api_status_ajax()
-    {
-        //Get current domain list
-        $domain_list = get_sites();
-
-        // Initialize data
-        $data = [];
-        $status = false;
-        $message = '<p><strong>API data not found for any domain.</strong></p>';
-        $class = 'error inline';
-
-        //Run foreach domain list to retrieve the get response
-        foreach ($domain_list as $domain) {
-            $blog_id = $domain->blog_id;
-            $blog_details = get_blog_details(array('blog_id' => $blog_id));
-
-            //Add logic to check if blog is deleted/deactivated
-            if ($blog_details->deleted) {
-                continue;
-            }
-            $api_get_response = get_blog_option($blog_id, 'woo_checkout_api_get_response');
-            //Get if API response is defined and API is activated
-            if ($api_get_response !== false && $api_get_response != '' && isset($api_get_response->activated) && $api_get_response->activated == true) {
-
-                $api_license_key = get_blog_option($blog_id, 'woo_checkout_api_license_key');
-                $api_instance = get_blog_option($blog_id, 'woo_checkout_api_password');
-                $api_purchase_email = get_blog_option($blog_id, 'woo_checkout_api_purchase_emails');
-                $api_product_id = get_blog_option($blog_id, 'woo_checkout_api_product_id');
-
-                $zamartz_api_url = $this->get_zamartz_api_url('status', $api_license_key, $api_instance, $api_product_id, $api_purchase_email);
-                if ($zamartz_api_url['status'] === false) {
-                    echo json_encode(
-                        array(
-                            'status' => false,
-                            'message' => $zamartz_api_url['message'],
-                            'class' => 'error inline'
-                        )
-                    );
-
-                    $admin_notice = get_option('zamartz_api_admin_notice_data');
-                    if ($admin_notice === false || $admin_notice === '') {
-
-                        //Plugin active but API response is false
-                        //Create 7-day notification
-                        $notice_end_date = date("M/d/Y", strtotime("+1 week", time()));
-                        $start_timer = strtotime("+150 seconds", time()); //Start time to 7-days
-                        $message = $this->plugin_display_name . ' Plugin API error: <strong>' . $zamartz_api_url['message'] . '</strong>. Plugin paid features will be deactivated on ' . $notice_end_date . '.';
-                        $admin_notice_data = array(
-                            'admin_notice_type' => 'warning',
-                            'admin_notice_message' => $message
-                        );
-                        update_option('zamartz_api_admin_notice_data', $admin_notice_data);
-                        $this->zamartz_schedule_api_cron('admin_notice', 'zamartz_weekly', $start_timer);
-
-                        //No need for twice monthly check since admin notice cron is now scheduled
-                        $this->zamartz_unschedule_api_cron('twice_monthly');
-                    }
-
-                    die();
-                }
-
-                //Define GET URL for wp_remote_get()
-                $api_url = $zamartz_api_url['message'];
-                $json_response = $this->get_api_response($api_url);
-                $json_decode = json_decode($json_response);
-                if (isset($json_decode->success) && $json_decode->success == '1') {
-                    $data = array(
-                        'total_activations' => $json_decode->data->total_activations,
-                        'activations_remaining' => $json_decode->data->activations_remaining,
-                        'count_updated' => date('m/d/Y')
-                    );
-                    update_option('woo_checkout_network_admin_api_status', $data);
-                    $status = true;
-                    $message = '<p><strong>API data retrieved, API status saved.</strong></p>';
-                    $class = 'updated inline';
-
-                    //Reset cron timer
-                    $start_time = strtotime("+300 seconds", time()); //Start time = 14-days
-                    $this->zamartz_schedule_api_cron('twice_monthly', 'zamartz_twice_monthly', $start_time);
-
-                    //Clear any and all zamartz admin notice cache
-                    update_option('zamartz_api_admin_notice_data', '');
-
-                    //Unschedule the admin notice cron API
-                    $this->zamartz_unschedule_api_cron('admin_notice');
-                } else {
-                    $admin_notice = get_option('zamartz_api_admin_notice_data');
-                    if ($admin_notice === false || $admin_notice === '') {
-                        //Plugin API response is invalid
-                        //Create 7-day notification
-                        $start_timer = strtotime("+150 seconds", time()); //Start time to 7-days
-                        $notice_end_date = date("M/d/Y", strtotime("+1 week", time()));
-                        $message = $this->plugin_display_name . ' Plugin API error: <strong>API credentials are invalid</strong>. Plugin paid features will be deactivated on ' . $notice_end_date . '.';
-                        $admin_notice_data = array(
-                            'admin_notice_type' => 'error',
-                            'admin_notice_message' => $message
-                        );
-                        update_option('zamartz_api_admin_notice_data', $admin_notice_data);
-                        $this->zamartz_schedule_api_cron('admin_notice', 'zamartz_weekly', $start_timer);
-
-                        //No need for twice monthly check since admin notice cron is now scheduled
-                        $this->zamartz_unschedule_api_cron('twice_monthly');
-                    }
-                    $status = false;
-                    $message = '<p><strong>' . $json_decode->error . '</strong></p>';
-                    $message .= '<p><strong>API key: ' . $api_license_key . '</strong></p>';
-                    $class = 'error inline';
-                }
-                break;  //Exit loop
-            }
-        }
-
-        //Add logic to reset cron
-
-        echo json_encode(
-            array(
-                'status' => $status,
-                'message' => $message,
-                'class' => $class,
-                'data' => $data
-            )
-        );
-        die();
-    }
-
-    /**
      * Save the form data of settings page
      * 
      * @since    1.0.0
      */
-    public function save_form_data_ajax()
+    public function save_network_form_data_ajax()
     {
         $form_data = filter_input(INPUT_POST, 'form_data', FILTER_SANITIZE_STRING);
         parse_str($form_data, $postArray);
 
-        if (!wp_verify_nonce(wp_unslash($postArray['woo_checkout_settings_nonce']), 'woo-checkout-settings')) {
+        if (!wp_verify_nonce(wp_unslash($postArray['zamartz_settings_nonce']), 'zamartz-settings')) {
             echo json_encode(array('status' => false, 'message' => __('Nonce could not be verified!')));
         }
         global $wpdb;
@@ -627,7 +355,7 @@ class Woo_Checkout_Network_Admin_Settings_Addons
         $class = 'updated inline';
 
         foreach ($postArray as $option_name => $data) {
-            if (empty($option_name) || strpos($option_name, "woo_checkout") === false || $option_name == 'woo_checkout_settings_nonce') {
+            if (empty($option_name) || strpos($option_name, "woo_checkout") === false || $option_name == 'zamartz_settings_nonce') {
                 continue;
             }
 

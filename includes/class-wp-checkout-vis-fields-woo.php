@@ -41,31 +41,31 @@ class Wp_Woo_Checkout_Vis_Fields
 	protected $loader;
 
 	/**
+	 * The unique identifier for Zamartz admin to identify between different input fields.
+	 *
+	 * @since    1.0.0
+	 * @access   public
+	 * @var      string    $plugin_input_prefix    The string used to uniquely identify input fields in Zamartz admin.
+	 */
+	public $plugin_input_prefix;
+
+	/**
 	 * The unique identifier of this plugin.
 	 *
 	 * @since    1.0.0
-	 * @access   protected
+	 * @access   public
 	 * @var      string    $plugin_name    The string used to uniquely identify this plugin.
 	 */
-	protected $plugin_name;
-
-	/**
-	 * The unique identifier of this plugin root filename.
-	 *
-	 * @since    1.0.0
-	 * @access   protected
-	 * @var      string    $plugin_root_filename    The string used to uniquely identify this plugin main filename.
-	 */
-	protected $plugin_root_filename;
+	public $plugin_name;
 
 	/**
 	 * The unique display name of this plugin.
 	 *
 	 * @since    1.0.0
-	 * @access   protected
+	 * @access   public
 	 * @var      string    $plugin_display_name    The string used to store the display name of this plugin.
 	 */
-	protected $plugin_display_name;
+	public $plugin_display_name;
 
 	/**
 	 * The current version of the plugin.
@@ -77,13 +77,22 @@ class Wp_Woo_Checkout_Vis_Fields
 	protected $version;
 
 	/**
+	 * The purchase URL of the current plugin on Zamartz marketplace
+	 *
+	 * @since    1.0.0
+	 * @access   public
+	 * @var      string    $zamartz_plugin_url    Stores the Zamartz marketplace plugin URL
+	 */
+	public $zamartz_plugin_url;
+
+	/**
 	 * Stores all path information of the current plugin.
 	 *
 	 * @since    1.0.0
-	 * @access   private
+	 * @access   public
 	 * @var      array    $plugin_url    Plugin url data.
 	 */
-	private $plugin_url;
+	public $plugin_url;
 
 	/**
 	 * Variable that stores all error messages during plugin activation
@@ -105,7 +114,7 @@ class Wp_Woo_Checkout_Vis_Fields
 	 */
 	public function __construct()
 	{
-
+		global $zamartz_admin_version;
 		if (defined('WP_WOO_CHECKOUT_VIS_FIELDS_VERSION')) {
 			$this->version = WP_WOO_CHECKOUT_VIS_FIELDS_VERSION;
 		} else {
@@ -115,16 +124,23 @@ class Wp_Woo_Checkout_Vis_Fields
 		if (defined('WP_WOO_CHECKOUT_VIS_FIELDS_DIR_SLUG')) {
 			$this->plugin_name = WP_WOO_CHECKOUT_VIS_FIELDS_DIR_SLUG;
 		} else {
-			$this->plugin_name = plugin_basename(plugin_basename(dirname(__FILE__)));
+			$this->plugin_name = plugin_basename(dirname(__DIR__));
 		}
 
-		$this->plugin_root_filename = 'wp-checkout-vis-fields-woo.php';
+		$this->plugin_input_prefix = 'woo_checkout_';
+		$zamartz_admin_version[$this->plugin_input_prefix] = array();
 		$this->plugin_display_name = 'Woo Checkout Field Visibility';
 		$this->legacy_plugin_path = 'woohide-hide-billing-fields/woocommerce-hide-billing-fields.php';
+		$this->zamartz_plugin_url = 'https://zamartz.com/product/woocommerce-checkout-field-visibility/';
 		$this->woocommerce_plugin_path = 'woocommerce/woocommerce.php';
 		$this->set_plugin_url();
 
 		$this->check_dependencies();
+		$this->load_dependencies();
+
+		//Add filter on plugins loaded to define Zamartz Admin version
+		add_filter('plugins_loaded', array($this, 'set_zamartz_admin_version'), 11);
+		add_filter('plugins_loaded', array($this, 'load_addon_dependencies'), 13);
 
 		if (!empty($this->error_message)) {
 			if (is_network_admin()) {
@@ -135,25 +151,55 @@ class Wp_Woo_Checkout_Vis_Fields
 			return;
 		}
 
-		$this->load_dependencies();
 		$this->set_locale();
 		$this->define_admin_hooks();
 		$this->define_public_hooks();
 
-		$wcvf_plugin = $this->plugin_url['base_plugin_name'];
-		add_filter("plugin_action_links_$wcvf_plugin", array($this, 'wcvf_plugin_settings_link'), 10, 1);
-		add_filter("network_admin_plugin_action_links_$wcvf_plugin", array($this, 'wcvf_plugin_settings_link'), 10, 1);
+		$plugin = $this->plugin_url['base_plugin_name'];
+		add_filter("plugin_action_links_$plugin", array($this, 'plugin_settings_link'), 10, 1);
+		add_filter("network_admin_plugin_action_links_$plugin", array($this, 'plugin_settings_link'), 10, 1);
 	}
 
+	/**
+	 * The function stores the information of all paths within the plugin
+	 *
+	 * @since    1.0.0
+	 * @access   private
+	 */
+	private function set_plugin_url()
+	{
+
+		//Base plugin name
+		if (defined('WP_WOO_CHECKOUT_VIS_FIELDS_DIR_FILE_SLUG')) {
+			$this->plugin_url['base_plugin_name'] = WP_WOO_CHECKOUT_VIS_FIELDS_DIR_FILE_SLUG;
+		} else {
+			$this->plugin_url['base_plugin_name'] = $this->plugin_name . '/' . $this->plugin_name . '.php';
+		}
+		//Base plugin path
+		$this->plugin_url['base_plugin_path'] = plugin_dir_path(dirname(__FILE__));
+		//Base plugin url
+		$this->plugin_url['base_url'] = plugins_url($this->get_plugin_name());
+		//Base public path
+		$this->plugin_url['public_path'] = $this->plugin_url['base_plugin_path'] . 'public';
+		//Base admin path
+		$this->plugin_url['admin_path'] = $this->plugin_url['base_plugin_path'] . 'admin';
+		//Base admin > images path
+		$this->plugin_url['admin_image_path'] = $this->plugin_url['admin_path'] . '/images';
+		//Base admin > images url
+		$this->plugin_url['image_url'] = $this->plugin_url['base_url'] . '/admin/images';
+		//Base include path
+		$this->plugin_url['includes_path'] = $this->plugin_url['base_plugin_path'] . 'includes';
+	}
 
 	/**
 	 * Display plugin settings link
 	 * 
 	 * @params	array	$links	Current links displaying on the plugin page
 	 */
-	public function wcvf_plugin_settings_link($links)
+	public function plugin_settings_link($links)
 	{
-		$add_link = is_network_admin() ? 'page=zamartz-network-settings&tab=addons' : 'page=zamartz-settings&tab=addons&section=woo_checkout_field_visibility';
+		$section = str_replace('-', '_', $this->plugin_name);
+		$add_link = is_network_admin() ? 'page=zamartz-network-settings&tab=addons' : 'page=zamartz-settings&tab=addons&section=' . $section;
 		$settings_link = '<a href="admin.php?' . $add_link . '">Settings</a>';
 		array_unshift($links, $settings_link);
 		return $links;
@@ -196,73 +242,12 @@ class Wp_Woo_Checkout_Vis_Fields
 		require_once $this->plugin_url['admin_path'] . '/class-wp-checkout-vis-fields-woo-admin.php';
 
 		/**
-		 * The class responsible for adding a common Zamartz admin.
-		 */
-		require_once $this->plugin_url['admin_path'] . '/zamartz/class-wp-woo-main-zamartz-admin.php';
-		if (class_exists('Wp_Woo_Main_Zamartz_Admin')) {
-			new Wp_Woo_Main_Zamartz_Admin($this->get_plugin_url());
-		}
-
-		/**
-		 * The class responsible for adding shipping and billing sections for field visibility.
-		 */
-		require_once $this->plugin_url['admin_path'] . '/class-wp-checkout-vis-fields-woo-settings.php';
-		if (class_exists('Woo_Checkout_Visibility_Settings')) {
-			new Woo_Checkout_Visibility_Settings($this->get_plugin_name(), $this->get_version(), $this->get_plugin_url(), $this->plugin_display_name);
-		}
-
-		/**
-		 * The class responsible for applying admin ruleset settings to checkout page fields.
-		 */
-		if (!class_exists('Woo_Checkout_Visibility_Front')) {
-			require_once $this->plugin_url['public_path'] . '/class-woo-checkout-vis-fields-front.php';
-			new Woo_Checkout_Visibility_Front();
-		}
-
-		/**
 		 * The class responsible for defining all actions that occur in the public-facing
 		 * side of the site.
 		 */
 		require_once $this->plugin_url['public_path'] . '/class-wp-checkout-vis-fields-woo-public.php';
 
 		$this->loader = new Wp_Woo_Checkout_Vis_Fields_Loader();
-	}
-
-	/**
-	 * The function stores the information of all paths within the plugin
-	 *
-	 * @since    1.0.0
-	 * @access   private
-	 */
-	private function set_plugin_url()
-	{
-		//Base plugin name
-		$this->plugin_url['base_plugin_name'] = $this->plugin_name . '/' . $this->plugin_root_filename;
-		//Base plugin path
-		$this->plugin_url['base_plugin_path'] = plugin_dir_path(dirname(__FILE__));
-		//Base plugin url
-		$this->plugin_url['base_url'] = plugins_url($this->get_plugin_name());
-		//Base public path
-		$this->plugin_url['public_path'] = $this->plugin_url['base_plugin_path'] . 'public';
-		//Base admin path
-		$this->plugin_url['admin_path'] = $this->plugin_url['base_plugin_path'] . 'admin';
-		//Base admin > images path
-		$this->plugin_url['admin_image_path'] = $this->plugin_url['admin_path'] . '/images';
-		//Base admin > images url
-		$this->plugin_url['image_url'] = $this->plugin_url['base_url'] . '/admin/images';
-		//Base include path
-		$this->plugin_url['includes_path'] = $this->plugin_url['base_plugin_path'] . '/includes';
-	}
-
-	/**
-	 * The function retrieves the information of all paths within the plugin
-	 *
-	 * @since    1.0.0
-	 * @access   private
-	 */
-	private function get_plugin_url()
-	{
-		return $this->plugin_url;
 	}
 
 	/**
@@ -443,5 +428,65 @@ class Wp_Woo_Checkout_Vis_Fields
 	public function deactivate_self()
 	{
 		deactivate_plugins($this->plugin_url['base_plugin_name'], false, is_network_admin());
+	}
+
+	/**
+	 * Set Zamartz Admin version
+	 */
+	public function set_zamartz_admin_version()
+	{
+		global $zamartz_admin_version;
+		$path = $this->plugin_url['admin_path'] . '/zamartz/class-wp-woo-main-zamartz-admin.php';
+		$zamartz_admin_version[$this->plugin_input_prefix] =  array(
+			'version' => '2.0.0',
+			'path' => $path
+		);
+	}
+
+	/**
+	 * Load plugin specific dependencies including Zamartz Admin
+	 */
+	public function load_addon_dependencies()
+	{
+		/**
+		 * The class responsible for adding a common Zamartz admin.
+		 */
+		if (!class_exists('Wp_Woo_Main_Zamartz_Admin')) {
+			require_once $this->get_zamartz_admin_path();
+		}
+		new Wp_Woo_Main_Zamartz_Admin($this->plugin_url, $this->plugin_input_prefix);
+
+		/**
+		 * The class responsible for adding shipping and billing sections for field visibility.
+		 */
+		require_once $this->plugin_url['admin_path'] . '/class-wp-checkout-vis-fields-woo-settings.php';
+		if (class_exists('Woo_Checkout_Visibility_Settings')) {
+			new Woo_Checkout_Visibility_Settings($this);
+		}
+
+		/**
+		 * The class responsible for applying admin ruleset settings to checkout page fields.
+		 */
+		if (!class_exists('Woo_Checkout_Visibility_Front')) {
+			require_once $this->plugin_url['public_path'] . '/class-woo-checkout-vis-fields-front.php';
+			new Woo_Checkout_Visibility_Front($this);
+		}
+	}
+	
+	/**
+	 * Load plugin specific dependencies including Zamartz Admin
+	 */
+	public function get_zamartz_admin_path()
+	{
+		$path = '';
+		$version = '0.0.0';
+		global $zamartz_admin_version;
+		foreach ($zamartz_admin_version as $plugin_prefix => $plugin_data) {
+			if ($version < $plugin_data['version']) {
+				$version = $plugin_data['version'];
+				$path = $plugin_data['path'];
+			}
+		}
+		return $path;
 	}
 }

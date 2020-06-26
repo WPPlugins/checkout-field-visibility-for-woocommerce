@@ -3,10 +3,10 @@ Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
 Requires at least: 4.0.0
-Tested up to: 5.4.0
+Tested up to: 5.4.2
 Requires PHP: 7.2
 Requires WooCommerce at least: 3.0.0
-Tested WooCommerce up to: 4.0.1
+Tested WooCommerce up to: 4.2.2
 Stable Tag: trunk
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -107,6 +107,10 @@ plugin directory mis-match error
 = 1.0.2 =
 
 plugin directory mis-match error paid version only
+
+= 1.1.0 =
+
+major updates to core zamartz admin for future stability and network program
 
 == Upgrade Notice ==
 

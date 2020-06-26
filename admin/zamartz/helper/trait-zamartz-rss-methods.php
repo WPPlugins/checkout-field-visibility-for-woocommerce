@@ -6,10 +6,7 @@
  * Trait class added to reduce code redundancy. Methods defined here are utilized in various classes for
  * building the RSS feeds for dashboard instance based on defined parameters.
  * 
- *
- *
- * @package    Wp_Woo_Checkout_Vis_Fields
- * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
+ * @since      1.0.0
  * @author     Zachary Martz <zam@zamartz.com>
  */
 trait Zamartz_RSS_Methods
@@ -33,6 +30,9 @@ trait Zamartz_RSS_Methods
     public function get_rss_feed_settings($feed_title, $feed_url)
     {
         $rss = fetch_feed($feed_url);
+        if (isset($rss->errors)){
+            return;
+        }
 
         $image_url = $rss->get_image_url();
         $items = $rss->get_items();
