@@ -112,6 +112,10 @@ plugin directory mis-match error paid version only
 
 major updates to core zamartz admin for future stability and network program
 
+= 1.1.1 =
+
+* Bugix for set_plugin_api_data() error
+
 == Upgrade Notice ==
 
 Please updated do to plugin directory mis-match error paid version only
