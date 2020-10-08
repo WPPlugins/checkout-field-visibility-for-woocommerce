@@ -176,6 +176,20 @@ class Woo_Checkout_Visibility_Settings
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_email_address"] = get_option("{$this->plugin_input_prefix}{$section_type}_email_address");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_phone_number"] = get_option("{$this->plugin_input_prefix}{$section_type}_phone_number");
 
+        //Form account field
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_first_name_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_last_name_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_last_name_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_email_address_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_email_address_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_phone_number_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_phone_number_switch");
+
+        //Other checkout function
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_term_conditions"] = get_option("{$this->plugin_input_prefix}{$section_type}_term_conditions");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_user_account_combination"] = get_option("{$this->plugin_input_prefix}{$section_type}_user_account_combination");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_create_account"] = get_option("{$this->plugin_input_prefix}{$section_type}_create_account");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_create_account_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_create_account_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_customer_logged_in"] = get_option("{$this->plugin_input_prefix}{$section_type}_customer_logged_in");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch");
+
         //Form address fields
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_company"] = get_option("{$this->plugin_input_prefix}{$section_type}_company");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_1"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_1");
@@ -185,6 +199,15 @@ class Woo_Checkout_Visibility_Settings
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_city"] = get_option("{$this->plugin_input_prefix}{$section_type}_city");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code"] = get_option("{$this->plugin_input_prefix}{$section_type}_postal_code");
 
+        //Form address fields switch
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_company_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_company_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_1_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_1_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_address_line_2_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_address_line_2_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_country_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_country_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_state_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_state_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_city_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_city_switch");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_postal_code_switch");
+
         //Form conditions
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_conditions"] = get_option("{$this->plugin_input_prefix}{$section_type}_conditions");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_operator"] = get_option("{$this->plugin_input_prefix}{$section_type}_operator");
@@ -193,6 +216,10 @@ class Woo_Checkout_Visibility_Settings
         //Form rule settings
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_set_priority"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_set_priority");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_toggle"] = get_option("{$this->plugin_input_prefix}{$section_type}_rule_toggle");
+
+        //Form rule settings
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_ruleset_type"] = get_option("{$this->plugin_input_prefix}{$section_type}_ruleset_type");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_ruleset_message"] = get_option("{$this->plugin_input_prefix}{$section_type}_ruleset_message");
     }
 
     /**
@@ -272,7 +299,7 @@ class Woo_Checkout_Visibility_Settings
         $accordion_settings = array(
             'title' => __(ucfirst($this->section_type) . " Field Visibility Updates", "wp-checkout-vis-fields-woo"),
             'type' => 'save_footer',
-            'accordion_class' => 'woo-checkout-accordion-sidebar',
+            'accordion_class' => 'zamartz-accordion-sidebar',
             'form_section_data' => array(
                 'toggle' => 'affix',
                 'custom-affix-height' => '88'
@@ -295,26 +322,38 @@ class Woo_Checkout_Visibility_Settings
             'form_data' => $this->form_data,
             'section_type' => $this->section_type,
             'input_prefix' => $this->plugin_input_prefix,
+            'is_tristate_button' => ($this->plugin_api_version === 'Paid') ? true : false,
             'key' => $key,
         );
 
+        //Shipping/billing checkbox section
         $table_section_array = $this->woo_checkout_set_form_settings($key);
-        $table_section_array[] = $this->get_form_conditions($key);
 
-        $operator_dropdown = $this->get_form_operator_dropdown($key);
+        //Other checkout section
+        $table_section_array = array_merge($table_section_array, $this->get_other_checkout_functions($key));
+
+        //Condition section
+        $table_section_array[] = $this->get_form_conditions($key); //Get condition dropdown
+        $operator_dropdown = $this->get_form_operator_dropdown($key); //Get operator dropdown
         $operator_dropdown['section_class'] = 'woo-checkout-form-operator';
         $table_section_array[] = $operator_dropdown;
 
-        $condition_subfield = $this->get_form_condition_subfield($key);
+        $condition_subfield = $this->get_form_condition_subfield($key); //Get condition subfield
         $condition_subfield['section_class'] = 'woo-checkout-condition-subfield';
         $table_section_array[] = $condition_subfield;
 
+        //Get rule set section
         $rule_set_priority = $this->get_form_rule_set_priority($key);
-        $rule_set_priority['section_class'] = 'woo-checkout-bordered';
+        $rule_set_priority['section_class'] = 'zamartz-bordered';
         $table_section_array[] = $rule_set_priority;
 
         $table_section_array[] = $this->get_form_stop_other_rules($key);
 
+        //Get message section
+        $rule_set_message_array = $this->get_form_rule_set_message($key);
+        $table_section_array = array_merge($table_section_array, $rule_set_message_array);
+
+        //Define accordion settings
         $accordion_settings = array(
             'type' => 'form_table',
             'is_delete' => true,
@@ -327,6 +366,133 @@ class Woo_Checkout_Visibility_Settings
             'title' => __('Rule Set #') . '<span class="zamartz-loop-number">' . $loop . '</span>'
         );
         $this->generate_accordion_html($accordion_settings, $table_section_array, $table_params);
+    }
+
+    /**
+     * Function defines the settings to populate account and address field sections
+     * 
+     * @since   1.0.0
+     */
+    public function woo_checkout_set_form_settings($key)
+    {
+        $table_section_array = array(
+            array(
+                'title' => __("Hide {$this->section_type} account fields", "wp-checkout-vis-fields-woo"),
+                'type' => 'checkbox',
+                'field_options' => array(
+                    '_first_name' => array(
+                        'label' => __(ucfirst($this->section_type) . " First Name", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " First Name may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Name' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_last_name' => array(
+                        'label' => __(ucfirst($this->section_type) . " Last Name", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Last Name may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Last Name' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_email_address' => array(
+                        'label' => __(ucfirst($this->section_type) . " Email Address", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Email Address may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Email Address' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_phone_number' => array(
+                        'label' => __(ucfirst($this->section_type) . " Phone Number", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Phone Number may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Phone Number' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    )
+                ),
+            ),
+            array(
+                'title' => __("Hide {$this->section_type} address fields", "wp-checkout-vis-fields-woo"),
+                'type' => 'checkbox',
+                'field_options' => array(
+                    '_company' => array(
+                        'label' => __(ucfirst($this->section_type) . " Company", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Company may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Company' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_address_line_1' => array(
+                        'label' => __(ucfirst($this->section_type) . " Address Line 1", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Address Line 1 may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Address Line' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_address_line_2' => array(
+                        'label' => __(ucfirst($this->section_type) . " Address Line 2", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Address Line 2 may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Address Line 2' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_country' => array(
+                        'label' => __(ucfirst($this->section_type) . " Country", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Country may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Country' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_state' => array(
+                        'label' => __(ucfirst($this->section_type) . " State / Region", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " State / Region may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'State / Region' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_city' => array(
+                        'label' => __(ucfirst($this->section_type) . " City", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " City may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'City' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                    '_postal_code' => array(
+                        'label' => __(ucfirst($this->section_type) . " Postal Code", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Postal Code may be required for delivery", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Postal Code' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true
+                    ),
+                ),
+            ),
+        );
+        return $table_section_array;
+    }
+
+    /**
+     * Function defines the settings to populate other checkout function section
+     * 
+     * @since   1.0.0
+     */
+    public function get_other_checkout_functions($key)
+    {
+        $table_section_array = array(
+            array(
+                'title' => __("Hide Other Checkout Fields", "wp-checkout-vis-fields-woo"),
+                'type' => 'checkbox',
+                'section_class' => 'zamartz-bordered',
+                'field_options' => array(
+                    '_term_conditions' => array(
+                        'label' => __("Order Terms & Conditons", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("Will update the requirements of the Terms and Conditions checkbox before billing can be submitted.", "wp-checkout-vis-fields-woo"),
+                        'class' => 'woo-checkout-paid-feature'
+                    ),
+                    '_create_account' => array(
+                        'label' => __("'Create Account'", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("Will require the customer to have add “Create Account” checked when processing an order", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true,
+                        'class' => 'woo-checkout-paid-feature',
+                    ),
+                    '_customer_logged_in' => array(
+                        'label' => __("Customer to be Logged-In", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("Will require the customer to be logged-in prior to finishing the process of their order", "wp-checkout-vis-fields-woo"),
+                        'is_tristate_active' => true,
+                        'class' => 'woo-checkout-paid-feature',
+                        'is_checkbox_enabled' => false
+                    ),
+                ),
+            ),
+        );
+        return $table_section_array;
     }
 
     /**
@@ -369,7 +535,7 @@ class Woo_Checkout_Visibility_Settings
                 'coupon_applied' => __("Coupon is Applied" . $add_text, "wp-checkout-vis-fields-woo"),
             ),
             'input_value' => $selected,
-            'section_class' => 'woo-checkout-bordered'
+            'section_class' => 'zamartz-bordered'
         );
     }
 
@@ -810,7 +976,7 @@ class Woo_Checkout_Visibility_Settings
             $section_type = filter_input(INPUT_POST, 'section_type', FILTER_SANITIZE_STRING);
             $this->section_type = $section_type;
         }
-        
+
         //Set setting ignore list for paid vs free versions
         $this->woo_checkout_set_ignore_list();
 
@@ -948,80 +1114,6 @@ class Woo_Checkout_Visibility_Settings
         die();
     }
 
-    public function woo_checkout_set_form_settings($key)
-    {
-        $table_section_array = array(
-            array(
-                'title' => __("Hide {$this->section_type} account fields", "wp-checkout-vis-fields-woo"),
-                'type' => 'checkbox',
-                'field_options' => array(
-                    '_first_name' => array(
-                        'label' => __(ucfirst($this->section_type) . " First Name", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " First Name may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Name' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_last_name' => array(
-                        'label' => __(ucfirst($this->section_type) . " Last Name", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Last Name may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Last Name' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_email_address' => array(
-                        'label' => __(ucfirst($this->section_type) . " Email Address", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Email Address may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Email Address' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_phone_number' => array(
-                        'label' => __(ucfirst($this->section_type) . " Phone Number", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Phone Number may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Phone Number' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    )
-                ),
-            ),
-            array(
-                'title' => __("Hide {$this->section_type} address fields", "wp-checkout-vis-fields-woo"),
-                'type' => 'checkbox',
-                'field_options' => array(
-                    '_company' => array(
-                        'label' => __(ucfirst($this->section_type) . " Company", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Company may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Company' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_address_line_1' => array(
-                        'label' => __(ucfirst($this->section_type) . " Address Line 1", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Address Line 1 may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Address Line' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_address_line_2' => array(
-                        'label' => __(ucfirst($this->section_type) . " Address Line 2", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Address Line 2 may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'First Address Line 2' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_country' => array(
-                        'label' => __(ucfirst($this->section_type) . " Country", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Country may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Country' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_state' => array(
-                        'label' => __(ucfirst($this->section_type) . " State / Region", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " State / Region may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'State / Region' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_city' => array(
-                        'label' => __(ucfirst($this->section_type) . " City", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " City may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'City' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                    '_postal_code' => array(
-                        'label' => __(ucfirst($this->section_type) . " Postal Code", "wp-checkout-vis-fields-woo"),
-                        'desc' => __("Warning: " . ucfirst($this->section_type) . " Postal Code may be required for delivery", "wp-checkout-vis-fields-woo"),
-                        'tooltip_desc' => __("This field will hide the " . ucfirst($this->section_type) . " 'Postal Code' field from the wooCommerce checkout", "wp-checkout-vis-fields-woo"),
-                    ),
-                ),
-            ),
-        );
-        return $table_section_array;
-    }
-
     /**
      * Generate the title of product variation (single|multi).
      * 
@@ -1123,11 +1215,79 @@ class Woo_Checkout_Visibility_Settings
     {
         //Set ignore list for paid features
         if ($this->plugin_api_version === 'Free') {
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_term_conditions";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_user_account_combination";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_create_account";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_customer_logged_in";
+
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_conditions";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_operator";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_condition_subfield";
+
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_rule_set_priority";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_rule_toggle";
+
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_ruleset_type";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_ruleset_message";
         }
+    }
+
+    /**
+     * Generates the rule-set message section.
+     * This section generates a dropdown for rule-set message type and rule-set message text.
+     *
+     * @since    1.0.0
+     * @param   integer  $key        The index of the array.
+     * @return  string   $row_html   HTML of the current input field row.
+     */
+    public function get_form_rule_set_message($key)
+    {
+        $ruleset_type = '';
+        if (isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_ruleset_type"][$key])) {
+            $ruleset_type = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_ruleset_type"][$key];
+        }
+
+        $add_text = '';
+        if ($this->plugin_api_version === 'Free') {
+            $add_text = ' (Paid Condition)';
+        }
+
+        $ruleset_message = '';
+        if (isset($this->form_data["{$this->plugin_input_prefix}{$this->section_type}_ruleset_message"][$key])) {
+            $ruleset_message = $this->form_data["{$this->plugin_input_prefix}{$this->section_type}_ruleset_message"][$key];
+        }
+        $table_section_array = array(
+            array(
+                'title' => __("Rule Set Message Type", "wp-checkout-vis-fields-woo"),
+                'tooltip_desc' => "Changes the display type of the message shown to the customer in checkout.",
+                'type' => 'select',
+                'is_multi' => false,
+                'option_settings' => array(
+                    'name' => "{$this->plugin_input_prefix}{$this->section_type}_ruleset_type",
+                    'class' => 'woo-checkout-rule-set-message-type',
+                ),
+                'field_options' => array(
+                    'information' => __("Information" . $add_text, "wp-checkout-vis-fields-woo"),
+                    'success' => __("Success" . $add_text, "wp-checkout-vis-fields-woo"),
+                    'warning' => __("Warning" . $add_text, "wp-checkout-vis-fields-woo"),
+                    'error' => __("Error" . $add_text, "wp-checkout-vis-fields-woo"),
+                ),
+                'input_value' => $ruleset_type,
+                'section_class' => 'zamartz-bordered'
+            ),
+            array(
+                'key' => $key,
+                'title' =>  __("Rule Set Message", "wp-checkout-vis-fields-woo"),
+                'tooltip_desc' => 'Will show this message on the checkout page if qualifies for the ruleset.',
+                'type' => 'textarea',
+                'option_settings' => array(
+                    'name' => "{$this->plugin_input_prefix}{$this->section_type}_ruleset_message",
+                    'class' => 'woo-checkout-rule-set-message',
+                    'row' => 3
+                ),
+                'input_value' => $ruleset_message,
+            )
+        );
+        return $table_section_array;
     }
 }

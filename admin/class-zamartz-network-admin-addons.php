@@ -218,10 +218,10 @@ class Woo_Checkout_Network_Admin_Settings_Addons
             $accordion_settings = array(
                 'type' => 'form_table',
                 'is_delete' => false,
-                'accordion_class' => 'woo-checkout-addon-settings',
+                'accordion_class' => 'zamartz-addon-settings',
                 'accordion_loop' => $blog_id,
                 'form_section_data' => array(
-                    'linked_class' => 'woo-checkout-addon-settings'
+                    'linked_class' => 'zamartz-addon-settings'
                 ),
                 'title' => __($title . ' (' . $domain_url . ')', "wp-checkout-vis-fields-woo")
             );

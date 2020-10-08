@@ -11,6 +11,10 @@
  * @package    Wp_Woo_Checkout_Vis_Fields
  * @subpackage Wp_Woo_Checkout_Vis_Fields/public/partials
  */
-?>
 
-<!-- This file should primarily consist of HTML with a little bit of PHP. -->
+/**
+ * HTML for the checkout notices
+ * 
+ * @since   1.0.0
+ */
+

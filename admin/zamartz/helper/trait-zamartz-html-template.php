@@ -198,6 +198,7 @@ trait Zamartz_HTML_Template
         $form_data = $table_params['form_data'];
         $key = isset($table_params['key']) ? $table_params['key'] : '';
         $input_prefix = isset($table_params['input_prefix']) ? $table_params['input_prefix'] : '';
+        $is_tristate_button = isset($table_params['is_tristate_button']) ? $table_params['is_tristate_button'] : false;
         foreach ($table_section_array as $section_index => $section_data) {
 
             $field_options = isset($section_data['field_options']) ? $section_data['field_options'] : array();
@@ -229,16 +230,17 @@ trait Zamartz_HTML_Template
             $type = isset($section_data['type']) && !empty($section_data['type']) ? $section_data['type'] : '';
 
             $field_settings = array(
-                'title' => $section_title,              //Section title for "Aria label"
-                'key' => $key,                          //Current key of loop
-                'is_multi' => $is_multi,                //Is multi?
-                'is_select2' => $is_select2,            //Is select2?
-                'input_prefix' => $input_prefix,        //Prefix to add prior to name
-                'form_data' => $form_data,              //Current form data retrieved from database
-                'section_type' => $section_type,        //The current section eg. Shipping|Billing|Zamartz Settings
-                'type' => $type,                        //Field type to apply logic
-                'field_options' => $field_options,      //Field list
-                'option_settings' => $option_settings   //Additional settings
+                'title' => $section_title,                  //Section title for "Aria label"
+                'key' => $key,                              //Current key of loop
+                'is_multi' => $is_multi,                    //Is multi?
+                'is_select2' => $is_select2,                //Is select2?
+                'input_prefix' => $input_prefix,            //Prefix to add prior to name
+                'form_data' => $form_data,                  //Current form data retrieved from database
+                'section_type' => $section_type,            //The current section eg. Shipping|Billing|Zamartz Settings
+                'type' => $type,                            //Field type to apply logic
+                'field_options' => $field_options,          //Field list
+                'option_settings' => $option_settings,      //Additional settings
+                'is_tristate_button' => $is_tristate_button //Check if form has tristate button functionality
             );
             if (isset($section_data['input_value'])) {
                 $field_settings['input_value'] = $section_data['input_value'];
@@ -273,7 +275,7 @@ trait Zamartz_HTML_Template
         $colspan = isset($row_head['colspan']) && !empty($row_head['colspan']) ? ' colspan="' . $row_head['colspan'] . '"' : '';
 
         $row_data = isset($table_section_array['row_data']) && !empty($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
-        echo '<div class="zamartz-wrapper">
+        echo '<div class="zamartz-wrapper zamartz-horizontal-bar zamartz-simple-table-wrapper">
                 <table' . $class . '>
                     <thead>
                         <tr>
@@ -360,8 +362,51 @@ trait Zamartz_HTML_Template
         }
 
         switch ($type) {
+            case 'tristate':
+
+                //Retrieve settings
+                $title = isset($settings['title']) ? $settings['title'] : '';
+                $tristate_button_value = $settings['input_value'];
+                $option_settings = $settings['option_settings'];
+                $input_name = $option_settings['name'];
+
+                $on_class = '';
+                $off_class = '';
+                $yes_check = '';
+                $no_check = '';
+                $default_check = '';
+
+                if ($tristate_button_value == 'yes') {
+                    $yes_check = ' checked';
+                    $on_class = ' active';
+                } elseif ($tristate_button_value == 'default' || $tristate_button_value == '') {
+                    $default_check = ' checked';
+                } elseif ($tristate_button_value == 'no') {
+                    $no_check = ' checked';
+                    $off_class = ' active';
+                }
+                $tristate_class = 'zamartz-tristate-button';
+                $tristate_class .= ($tristate_button_value == 'yes' || $tristate_button_value == 'no') ? ' zamartz-tristate-active' : '';
+                echo '
+                <div class="zamartz-tristate-label-and-btn-wrapper">
+                    <span tabindex="0" class="zamartz-tristate-require-label">' . __("Require", "wp-checkout-vis-fields-woo") . '</span>
+                    <div class="' . $tristate_class . '" role="radiogroup"                    >
+                        <label class="zamartz-tristate-label on-switch-label' . $on_class . '">Y</label>
+                        <input tabindex="0" aria-label="' . ($title != '' ? 'Require ' . $title . ' Y' : '') . '" name="' . $input_name . '" type="radio" value="yes"' . $yes_check . '>
+                        <input tabindex="0" aria-label="' . ($title != '' ? 'Require ' . $title . ' Default' : '') . '" name="' . $input_name . '" type="radio" value="default"' . $default_check . '>
+                        <input tabindex="0" aria-label="' . ($title != '' ? 'Require ' . $title . ' N' : '') . '" name="' . $input_name . '" type="radio" value="no"' . $no_check . '>
+                        <label class="zamartz-tristate-label off-switch-label' . $off_class . '">N</label>
+                        <div class="zamartz-tristate-indicator"></div>
+                    </div>
+                </div>';
+                break;
             case 'checkbox':
                 $input_prefix = isset($settings['input_prefix']) ? $settings['input_prefix'] : 'zamartz_admin_';
+                $is_tristate_button = isset($settings['is_tristate_button']) && $settings['is_tristate_button'] != '' ? $settings['is_tristate_button'] : false;
+
+                $checkbox_html = '';
+                $checkbox_linked_array = [];
+
                 foreach ($field_options as $option_index => $option_data) {
                     $input_name = $input_prefix . $section_type . $option_index;
 
@@ -376,24 +421,97 @@ trait Zamartz_HTML_Template
 
                     if (is_array($option_data)) {
                         $option_label = $option_data['label'];
+                        $checkbox_class = isset($option_data['class']) && $option_data['class'] != '' ? ' ' . $option_data['class'] : false;
+                        $is_tristate_active = isset($option_data['is_tristate_active']) && $option_data['is_tristate_active'] != '' ? $option_data['is_tristate_active'] : false;
+                        $is_checkbox_enabled = isset($option_data['is_checkbox_enabled']) ? $option_data['is_checkbox_enabled'] : true;
                         $tooltip_span = isset($option_data['tooltip_desc']) ? '<span' . $tooltip_id_text . ' aria-label="' . $option_data['tooltip_desc'] . '" data-tip="' . $option_data['tooltip_desc'] . '" class="zamartz-help-tip"></span>' : "";
                         $desc = isset($option_data['desc']) ? '<p tabindex="0" class="description">' . $option_data['desc'] . '</p>' : "";
+                        $is_linked_checkbox = isset($option_data['is_linked_checkbox']) && $option_data['is_linked_checkbox'] != '' ? $option_data['is_linked_checkbox'] : array();
                     } else {
                         $option_label = $option_data;
+                        $checkbox_class = '';
                         $tooltip_span = '';
                         $desc = '';
+                        $is_checkbox_enabled = true;
+                        $is_tristate_active = false;
+                        $is_linked_checkbox = array();
                     }
 
-                    echo '
-					<fieldset>
-						' . $tooltip_span . '
-						<label for="' . $input_name . '">
-							<input aria-label="' . $option_label . '" type="checkbox" class="zamartz-checkbox"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
-							<input aria-describedby="' . $tooltip_id . '" name="' . $input_name  . $add_input_name . '" type="hidden">' . $option_label . '
-						</label>
-						' . $desc . '
-					</fieldset>';
+                    $tristate_html = '';
+                    $fieldset_class = '';
+                    if ($is_tristate_button && $is_tristate_active) {
+                        $tristate_button_value = (isset($form_data[$input_name . '_switch'][$key]) ? $form_data[$input_name . '_switch'][$key] : 'default');
+                        $tristate_settings = array(
+                            'title' => $option_label,
+                            'key' => $key,
+                            'type' => 'tristate',
+                            'input_value' => $tristate_button_value,
+                            'option_settings' => array(
+                                'name' => $input_name . '_switch' . $add_input_name,
+                            )
+                        );
+
+                        $fieldset_class = ' class="zamartz-tristate-button-wrapper"';
+
+                        ob_start();
+                        $this->get_field_settings($tristate_settings);
+                        $tristate_html .= ob_get_clean();
+                    }
+
+                    $checkbox_input_html = '';
+                    if ($is_checkbox_enabled) {
+                        $checkbox_input_html = '
+                        <input aria-label="' . $option_label . '" type="checkbox" class="zamartz-checkbox' . $checkbox_class . '"' . ($input_value == true ? ' checked=checked' : '') . ' value="1">
+                        <input aria-describedby="' . $tooltip_id . '" name="' . $input_name  . $add_input_name . '" type="hidden">' . $option_label;
+                    } else {
+                        $checkbox_input_html = $option_label;
+                    }
+
+                    $fieldset_html = '
+                    <fieldset' . $fieldset_class . '>
+                            ' . $tooltip_span . '
+                            <label for="' . $input_name . '">
+                                ' . $checkbox_input_html . '
+                            </label>
+                            ' . $desc . '
+                            ' . $tristate_html . '
+                    </fieldset>';
+
+                    //Is the checkbox linked with another?
+                    if (!empty($is_linked_checkbox)) {
+                        $checkbox_linked_array[$is_linked_checkbox['id']]['html'][] = $fieldset_html;
+                        $checkbox_linked_array[$is_linked_checkbox['id']]['title'] = isset($is_linked_checkbox['title']) ? $is_linked_checkbox['title'] : '';
+                    } else {
+                        $checkbox_html .= $fieldset_html;
+                    }
                 }
+                if (!empty($checkbox_linked_array)) {
+                    foreach ($checkbox_linked_array as $checkbox_linked_name => $checkbox_linked_data) {
+                        $linked_input_value = (isset($form_data[$checkbox_linked_name][$key]) && !empty($form_data[$checkbox_linked_name][$key])) ? $form_data[$checkbox_linked_name][$key] : '';
+                        $checkbox_settings = array(
+                            'title' => '',
+                            'key' => $key,
+                            'type' => 'toggle_switch',
+                            'input_value' => $linked_input_value,
+                            'option_settings' => array(
+                                'name' => $checkbox_linked_name,
+                            )
+                        );
+
+                        $checkbox_html .= '<div class="zamartz-linked-checkbox">';
+
+                        ob_start();
+                        echo '<div class="zamartz-linked-checkbox-switch">';
+                        echo '<span class="zamartz-linked-checkbox-switch-label">' . $checkbox_linked_data['title'] . '</span>';
+                        $this->get_field_settings($checkbox_settings);
+                        echo '</div>';
+                        $checkbox_html .= ob_get_clean();
+
+                        $checkbox_html .= implode('', $checkbox_linked_data['html']);
+                        $checkbox_html .= '</div>';
+                    }
+                }
+                echo $checkbox_html;
                 break;
             case 'button':
                 $input_value = $settings['input_value'];
@@ -467,7 +585,6 @@ trait Zamartz_HTML_Template
                 }
 
                 $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
-
                 echo '<select' . $tooltip_id_text . $required . ' name="' . $input_name . '" class="' . $option_settings['class'] . '"' . $multiple . $data_params . '>';
                 foreach ($field_options as $option_index => $option_title) {
                     if ($is_select2 === true) {
@@ -487,7 +604,6 @@ trait Zamartz_HTML_Template
             case 'input_number':
                 $title = $settings['title'];
                 $option_settings = $settings['option_settings'];
-
                 $input_name = $option_settings['name'] . $add_input_name;
                 $input_min = isset($option_settings['min']) && $option_settings['min'] !== false ? ' min="' . $option_settings['min'] . '"' : '';
                 $input_max = isset($option_settings['max']) && $option_settings['max'] !== false ? ' max="' . $option_settings['max'] . '"' : '';
@@ -495,11 +611,10 @@ trait Zamartz_HTML_Template
                 $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
 
                 $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
-
                 if (isset($settings['input_value'])) {
                     $input_value = $settings['input_value'];
                 } elseif (isset($form_data) && !empty($key)) {
-                    $input_value = $form_data[$input_name][$key];
+                    $input_value = $form_data[$option_settings['name']][$key];
                 } elseif (isset($form_data) && empty($key)) {
                     $input_value = $form_data[$input_name];
                 } else {
@@ -520,8 +635,8 @@ trait Zamartz_HTML_Template
 
                 if (isset($settings['input_value'])) {
                     $input_value = $settings['input_value'];
-                } elseif (isset($form_data) && !empty($key) && isset($form_data[$input_name][$key])) {
-                    $input_value = $form_data[$input_name][$key];
+                } elseif (isset($form_data) && !empty($key) && isset($form_data[$option_settings['name']][$key])) {
+                    $input_value = $form_data[$option_settings['name']][$key];
                 } elseif (isset($form_data) && empty($key) && isset($form_data[$input_name])) {
                     $input_value = $form_data[$input_name];
                 } else {
@@ -544,7 +659,7 @@ trait Zamartz_HTML_Template
                 if (isset($settings['input_value'])) {
                     $input_value = $settings['input_value'];
                 } elseif (isset($form_data) && !empty($key)) {
-                    $input_value = $form_data[$input_name][$key];
+                    $input_value = $form_data[$option_settings['name']][$key];
                 } elseif (isset($form_data) && empty($key)) {
                     $input_value = $form_data[$input_name];
                 } else {
@@ -613,6 +728,83 @@ trait Zamartz_HTML_Template
 				</div>
 				';
                 break;
+            case 'textarea':
+                $title = $settings['title'];
+                $option_settings = $settings['option_settings'];
+
+                $input_name = $option_settings['name'] . $add_input_name;
+                $input_row = isset($option_settings['row']) ? ' rows="' . $option_settings['row'] . '"' : '';
+                $tooltip_id_text = isset($option_settings['tooltip_id_text']) ? ' aria-describedby="' . $option_settings['tooltip_id_text'] . '"' : '';
+
+                $class = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . $option_settings['class'] . '"' : '';
+
+                if (isset($settings['input_value'])) {
+                    $input_value = $settings['input_value'];
+                } elseif (isset($form_data) && !empty($key)) {
+                    $input_value = $form_data[$input_name][$key];
+                } elseif (isset($form_data) && empty($key)) {
+                    $input_value = $form_data[$input_name];
+                } else {
+                    $input_value = '';
+                }
+                echo '<textarea' . $tooltip_id_text . $input_row . ' aria-label="' . $title . '"' . $class . ' name="' . $input_name . '"">' . $input_value . '</textarea>';
+                break;
+            case 'multi_column':
+
+                $section_data = isset($settings['option_settings']) ? $settings['option_settings'] : array();
+                $form_data = isset($settings['form_data']) ? $settings['form_data'] : array();
+
+                $depth = isset($settings['depth']) ? $settings['depth'] + 1 : 0;
+
+                foreach ($section_data as $index => $column) {
+                    $label = isset($column['label']) ? '<label>' . $column['label'] . '</label>' : '';
+                    $field_type = $column['type'];
+                    $section_class =  isset($column['section_class']) ? $column['section_class'] : '';
+                    $option_settings = $column['option_settings'];
+
+                    $field_options =  isset($column['field_options']) ? $column['field_options'] : array();
+
+                    $row_settings = array(
+                        'title' => '',
+                        'key' => $key,
+                        'type' => $field_type,
+                        'option_settings' => $option_settings,
+                        'field_options' => $field_options,
+                        'form_data' => $form_data,
+                        'depth' =>  $depth
+                    );
+
+                    if (isset($column['input_value']) && $column['input_value'] != '') {
+                        $row_settings['input_value'] = $column['input_value'];
+                    }
+
+                    if (isset($column['is_multi']) && $column['is_multi'] != '') {
+                        $row_settings['is_multi'] = $column['is_multi'];
+                    }
+
+                    if (isset($column['is_select2']) && $column['is_select2'] != '') {
+                        $row_settings['is_select2'] = $column['is_select2'];
+        }
+
+                    if ($depth == 0) {
+                        echo '<div class="' . $section_class . '">';
+                    }
+                    echo $label;
+                    if (isset($column['tooltip_desc']) && !empty($column['tooltip_desc'])) {
+                        $tooltip_id = $option_settings['name'];
+                        $tooltip_id .= !empty($key) ? '_' . $key : '';
+                        $tooltip_id_text = $tooltip_id . '_tooltip';
+                        echo '<span role="tooltip" id="' . $tooltip_id_text . '" aria-label="' . $column['tooltip_desc'] . '" data-tip="' . $column['tooltip_desc'] . '" class="zamartz-help-tip"></span>';
+                        $option_settings['tooltip_id_text'] = $tooltip_id_text;
+                    }
+                    $this->get_field_settings($row_settings, false);
+
+                    if ($depth == 0) {
+                        echo '</div>';
+        }
+                }
+
+                break;
         }
 
         if ($is_label) {
@@ -658,10 +850,10 @@ trait Zamartz_HTML_Template
     public function get_zamartz_sub_navigation($section_list, $current_tab, $current_section, $tab_url)
     {
         if (is_array($section_list) && !empty($section_list)) {
-            echo '<ul class="subsubsub zamartz-sub-navigation">';
             if (!isset($section_list[$current_tab]) || $section_list[$current_tab] == '') {
                 return;
             }
+            echo '<ul class="subsubsub zamartz-sub-navigation">';
             foreach ($section_list[$current_tab] as $menu_slug => $menu_name) {
                 if ($menu_slug === $current_section) {
                     $class = ' class="current"';
@@ -741,10 +933,7 @@ trait Zamartz_HTML_Template
                     <p>
                         <label>
                             <input name="zamartz-deactivation-option" value="plugin_other" type="radio" class="zamartz-checkbox">
-                            <span>Other</span>
-                            <span class="zamartz-modal-input">
-                                <input type="text" name="zamartz-deactivation-answer" placeholder="What additional info can you provide to help us improve?">
-                            </span>
+                            <span>Other (OR DO NOT SHARE)</span>
                         </label>
                     </p>
                 </div>

@@ -320,7 +320,7 @@ trait Zamartz_API_Methods
             'form_section_data' => array(
                 'linked_class' => 'zamartz-addon-settings'
             ),
-            'title' => __("Activation", "wp-dis-comments-and-ratings-woo")
+            'title' => __("Activation", "wp-zamartz-admin")
         );
 
         $api_license_key = $this->api_license_key;
@@ -330,12 +330,12 @@ trait Zamartz_API_Methods
 
         $api_get_response = get_option($this->plugin_input_prefix . 'api_get_response');
         if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
-            $activate_btn_text = __("Deactivate API Key", "wp-dis-comments-and-ratings-woo");
+            $activate_btn_text = __("Deactivate API Key", "wp-zamartz-admin");
             $activate_btn_class = 'zamartz-enable';
             $activate_btn_type = 'deactivation';
             $read_only = true;
         } else {
-            $activate_btn_text = __("Activate API Key", "wp-dis-comments-and-ratings-woo");
+            $activate_btn_text = __("Activate API Key", "wp-zamartz-admin");
             $activate_btn_class = 'zamartz-disable';
             $activate_btn_type = 'activation';
             $read_only = false;
@@ -344,8 +344,8 @@ trait Zamartz_API_Methods
         //Define table data
         $table_section_array = array(
             array(
-                'title' =>  __("API License Key", "wp-dis-comments-and-ratings-woo"),
-                'tooltip_desc' =>  __("Enter the license key that was provided in your email or 'my-account' for your paid purchase.", "wp-dis-comments-and-ratings-woo"),
+                'title' =>  __("API License Key", "wp-zamartz-admin"),
+                'tooltip_desc' =>  __("Enter the license key that was provided in your email or 'my-account' for your paid purchase.", "wp-zamartz-admin"),
                 'type' => 'input_text',
                 'option_settings' => array(
                     'name' => $this->plugin_input_prefix . "api_license_key",
@@ -354,8 +354,8 @@ trait Zamartz_API_Methods
                 'input_value' => $api_license_key,
             ),
             array(
-                'title' =>  __("API Password", "wp-dis-comments-and-ratings-woo"),
-                'tooltip_desc' =>  __("Enter a password unique to this activation to create a unique handshake and prevent unauthorized use of your key or unauthorized activations.", "wp-dis-comments-and-ratings-woo"),
+                'title' =>  __("API Password", "wp-zamartz-admin"),
+                'tooltip_desc' =>  __("Enter a password unique to this activation to create a unique handshake and prevent unauthorized use of your key or unauthorized activations.", "wp-zamartz-admin"),
                 'type' => 'input_password',
                 'option_settings' => array(
                     'name' => $this->plugin_input_prefix . "api_password",
@@ -364,8 +364,8 @@ trait Zamartz_API_Methods
                 'input_value' => $api_password,
             ),
             array(
-                'title' =>  __("Product ID", "wp-dis-comments-and-ratings-woo"),
-                'tooltip_desc' =>  __("Endter a product ID unique to this activation.", "wp-dis-comments-and-ratings-woo"),
+                'title' =>  __("Product ID", "wp-zamartz-admin"),
+                'tooltip_desc' =>  __("Endter a product ID unique to this activation.", "wp-zamartz-admin"),
                 'type' => 'input_text',
                 'option_settings' => array(
                     'name' => $this->plugin_input_prefix . "api_product_id",
@@ -374,8 +374,8 @@ trait Zamartz_API_Methods
                 'input_value' => $api_product_id,
             ),
             array(
-                'title' =>  __("Purchase Emails", "wp-dis-comments-and-ratings-woo"),
-                'tooltip_desc' =>  __("Enter the email used to purchase the paid version of the plugin. This is also you account email if you registered an account.", "wp-dis-comments-and-ratings-woo"),
+                'title' =>  __("Purchase Emails", "wp-zamartz-admin"),
+                'tooltip_desc' =>  __("Enter the email used to purchase the paid version of the plugin. This is also you account email if you registered an account.", "wp-zamartz-admin"),
                 'type' => 'input_text',
                 'option_settings' => array(
                     'name' => $this->plugin_input_prefix . "api_purchase_emails",
@@ -427,7 +427,7 @@ trait Zamartz_API_Methods
             'form_section_data' => array(
                 'linked_class' => 'zamartz-addon-settings'
             ),
-            'title' => __("Advanced", "wp-dis-comments-and-ratings-woo")
+            'title' => __("Advanced", "wp-zamartz-admin")
         );
 
         if ($description == '') {

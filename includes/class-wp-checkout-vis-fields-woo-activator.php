@@ -30,23 +30,40 @@ class Wp_Woo_Checkout_Vis_Fields_Activator
 	 */
 	public static function activate()
 	{
-		$google_url = 'https://www.google-analytics.com/collect';
-		$site_url = get_site_url();
-		$site_hash_url = hash('sha256', $site_url);
+		$event_tracker = get_option('wp_zamartz_admin_event_tracker');
+		if ($event_tracker === 'yes') {
+			$cache_string = time();
+			$ec = WP_WOO_CHECKOUT_VIS_FIELDS_DIR_SLUG;
+		    $tracker_url =  'https://zamartz.com/?api-secure-refrence&nocache='.$cache_string;
 
-		$build_url_array = array(
-			'v'    => '1',
-			'tid'   => 'UA-15080734-8',
-			'cid' =>  $site_hash_url,
-			't' => 'event',
-			'ec' => 'wp-dis-comments-and-ratings-woo',
-			'ea' => 'activate',
-			'el' => 'plugin_activated',
-			'ev' => '1',
-		);
-		$args = array(
-			'body'        => $build_url_array,
-		);
-		wp_remote_post($google_url, $args);
+			$site_url = get_site_url();
+			$site_hash_url = hash('sha256', $site_url);
+
+			$tracker_data = array(
+				'v'    => '1',
+				'cid' => $site_hash_url,
+				't' => 'event',
+				'ec' =>  $ec,
+				'ea' => 'activate',
+				'el' => 'plugin_activated',
+				'ev' => '1',
+			);
+
+			wp_remote_request(
+				$tracker_url,
+				array(
+					'method'      => 'POST',
+					'timeout'     => 45,
+					'redirection' => 5,
+					'httpversion' => '1.0',
+					'blocking'    => true,
+					'headers'     => array(
+						'Content-Type' => 'application/json'
+					),
+					'body'        => wp_json_encode($tracker_data),
+					'cookies'     => array(),
+				)
+			);
+		}
 	}
 }

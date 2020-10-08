@@ -3,10 +3,10 @@ Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
 Requires at least: 4.0.0
-Tested up to: 5.4.2
+Tested up to: 5.5.1
 Requires PHP: 7.2
 Requires WooCommerce at least: 3.0.0
-Tested WooCommerce up to: 4.2.2
+Tested WooCommerce up to: 4.5.2
 Stable Tag: trunk
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -19,7 +19,9 @@ The Biggest update to the Checkout Field Visibility Settings yet.
 
 The plugin adds administrative functionality to the WooCommerce checkout allowing for conditional logic to unset Billing and Shipping Fields. Multiple rule sets can be applied to the same checkout allowing one condition or many to unset a single field or multiple fields at the same time.
 
-This no-coding approach helps achieve removing checkout features not needed for country specific checkouts or if trying to get email acquisitions with a freemium model.
+This no-coding approach helps achieve removing checkout features not needed for country specific checkouts or if trying to get email acquisitions with a freemium model. 
+
+NEW, you can now update the "Requred" stats of fields and show WARNING, ERROR messages at chekout based on the RuleSet
 
 This adds additional functionality and support to the legacy plugin [WooCommerce Hide Bulling Fields](https://zamartz.com/product/woocommerce-hide-billing-fields/). Users of the legacy plugin that have a paid version of this extension will have a one click option to import their previous rules.
 
@@ -71,6 +73,11 @@ This adds additional functionality and support to the legacy plugin [WooCommerce
 * RuleSet Condition = Product Variant(s) in Cart
 * RuleSet Condition = Product Category(ies) in Cart
 * RuleSet Condition = Coupon is Applied
+* ReulSet Condition = Terms and Conditions Checkbox
+* RuelSet Condition = User to be Logged In
+* RuleSet Condition = Create an Account Required
+* Ability to set or unset Required Fields
+* Ability to show Warning and Error Messages at checkout based on RuleSet
 
 = How do I remove the Dashboard Ads/Affiliates/Partners? =
 
@@ -98,27 +105,40 @@ For now, buy any extension, including this one, and upon activation of the API, 
 
 = 1.0.0 =
 
-Original version introduced. Replacing legacy plugin [WooCommerce Hide Bulling Fields](https://zamartz.com/product/woocommerce-hide-billing-fields/)
+* Original version introduced. Replacing legacy plugin [WooCommerce Hide Bulling Fields](https://zamartz.com/product/woocommerce-hide-billing-fields/)
 
 = 1.0.1 =
 
-plugin directory mis-match error
+* plugin directory mis-match error
 
 = 1.0.2 =
 
-plugin directory mis-match error paid version only
+* plugin directory mis-match error paid version only
 
 = 1.1.0 =
 
-major updates to core zamartz admin for future stability and network program
+* major updates to core zamartz admin for future stability and network program
 
 = 1.1.1 =
 
 * Bugix for set_plugin_api_data() error
 
+= 1.1.1 =
+
+* Bugix for set_plugin_api_data() error
+
+= 1.1.2 =
+
+* NEW, Show Messages at Checkout based on the RuleSet
+* NEW, ReulSet Condition = Terms and Conditions Checkbox
+* NEW, RuelSet Condition = User to be Logged In
+* NEW, RuleSet Condition = Create an Account Required
+* NEW, Ability to set or unset Required Fields
+* Updates to design and functionality
+
 == Upgrade Notice ==
 
-Please updated do to plugin directory mis-match error paid version only
+NEW Features added to premium version, while still at the same price!
 
 == Buy Updgrade ==
 

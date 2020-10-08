@@ -387,7 +387,7 @@ class Wp_Woo_Checkout_Vis_Fields
 	{
 		$is_deactivate  = false;
 
-		if (!$this->is_plugin_active_for_blog($this->woocommerce_plugin_path)) {
+		if (!is_network_admin() && !$this->is_plugin_active_for_blog($this->woocommerce_plugin_path)) {
 			$is_deactivate = true;
 			$this->error_message[] = $this->plugin_display_name . ' requires <a href="https://wordpress.org/plugins/woocommerce/">WooCommerce</a> 3.6 or greater to be installed and active.';
 		}
@@ -438,7 +438,7 @@ class Wp_Woo_Checkout_Vis_Fields
 		global $zamartz_admin_version;
 		$path = $this->plugin_url['admin_path'] . '/zamartz/class-wp-woo-main-zamartz-admin.php';
 		$zamartz_admin_version[$this->plugin_input_prefix] =  array(
-			'version' => '2.0.0',
+			'version' => '2.2.1',
 			'path' => $path
 		);
 	}
@@ -451,10 +451,10 @@ class Wp_Woo_Checkout_Vis_Fields
 		/**
 		 * The class responsible for adding a common Zamartz admin.
 		 */
-		if (!class_exists('Wp_Woo_Main_Zamartz_Admin')) {
-			require_once $this->get_zamartz_admin_path();
-		}
-		new Wp_Woo_Main_Zamartz_Admin($this->plugin_url, $this->plugin_input_prefix);
+		require_once $this->get_zamartz_admin_path();
+		$plugin_data['plugin_url'] = $this->plugin_url;
+		$plugin_data['plugin_name'] = $this->plugin_name;
+		new Wp_Woo_Main_Zamartz_Admin($plugin_data);
 
 		/**
 		 * The class responsible for adding shipping and billing sections for field visibility.
@@ -472,7 +472,7 @@ class Wp_Woo_Checkout_Vis_Fields
 			new Woo_Checkout_Visibility_Front($this);
 		}
 	}
-	
+
 	/**
 	 * Load plugin specific dependencies including Zamartz Admin
 	 */

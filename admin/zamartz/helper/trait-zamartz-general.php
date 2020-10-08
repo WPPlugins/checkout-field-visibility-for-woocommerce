@@ -159,24 +159,18 @@ trait Zamartz_General
     {
         $current_screen = filter_input(INPUT_POST, 'current_screen', FILTER_SANITIZE_STRING);
         $current_status = filter_input(INPUT_POST, 'current_status', FILTER_SANITIZE_STRING);
-        $google_url = 'https://www.google-analytics.com/collect';
-        $site_url = get_site_url();
-        $site_hash_url = hash('sha256', $site_url);
 
-        $build_url_array = array(
-            'v'    => '1',
-            'tid'   => 'UA-15080734-8',
-            'cid' =>  $site_hash_url,
-            't' => 'event',
-            'ec' => $current_screen,
-            'ea' => 'Review',
-            'el' => $current_status,
-            'ev' => '1',
-        );
-        $args = array(
-            'body'        => $build_url_array,
-        );
-        $remote_request = wp_remote_post($google_url, $args);
+        $zamartz_admin_event_tracker = get_option('wp_zamartz_admin_event_tracker');
+
+        if ($zamartz_admin_event_tracker === 'yes') {
+            $event_data = array(
+                'ec' => $current_screen,
+                'ea' => 'Review',
+                'el' => $current_status,
+            );
+            send_zamartz_tracker_request($event_data);
+        }
+        echo json_encode(array('status' => true, 'message' => __('Redirecting!')));
         die();
     }
 
@@ -207,15 +201,24 @@ trait Zamartz_General
     public function set_plugin_api_data()
     {
         $is_plugin_paid = false;
-        $domain_list = get_sites();
-        foreach ($domain_list as $domain) {
-            $blog_id = $domain->blog_id;
-            $api_license_key = get_blog_option($blog_id, $this->plugin_input_prefix . 'api_license_key');
-            $api_get_response = get_blog_option($blog_id, $this->plugin_input_prefix . 'api_get_response');
+        if (is_multisite()) {
+            $domain_list = get_sites();
+            foreach ($domain_list as $domain) {
+                $blog_id = $domain->blog_id;
+                $api_license_key = get_blog_option($blog_id, $this->plugin_input_prefix . 'api_license_key');
+                $api_get_response = get_blog_option($blog_id, $this->plugin_input_prefix . 'api_get_response');
+                //Check if current plugin is paid or free
+                if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
+                    $is_plugin_paid = true;
+                    break;
+                }
+            }
+        } else {
+            $api_license_key = get_option($this->plugin_input_prefix . 'api_license_key');
+            $api_get_response = get_option($this->plugin_input_prefix . 'api_get_response');
             //Check if current plugin is paid or free
             if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
                 $is_plugin_paid = true;
-                break;
             }
         }
         if ($is_plugin_paid === true) {
@@ -360,7 +363,7 @@ trait Zamartz_General
         );
 
         if (!empty($page_structure)) {
-            echo '<div class="zamartz-wrapper">
+            echo '<div class="zamartz-wrapper zamartz-dashboard">
 			<div id="zamartz-message"></div>';
             $this->generate_column_html($page_structure, $page_content);
             echo '</div>';
@@ -642,10 +645,13 @@ trait Zamartz_General
         $error = false;
         $message = 'Your settings have been saved.';
         $class = 'updated inline';
-
         foreach ($postArray as $key => $data) {
             if (empty($key) || strpos($key, $this->plugin_input_prefix) === false || (!empty($this->ignore_list) && in_array($key, $this->ignore_list))) {
                 continue;
+            }
+
+            if (strpos($key, $this->plugin_input_prefix . '__remove__') !== false) {
+                $key = str_replace($this->plugin_input_prefix . '__remove__', '', $key);
             }
 
             update_option($key, $data);
@@ -674,41 +680,23 @@ trait Zamartz_General
     {
         $option_label = filter_input(INPUT_POST, 'option_selected', FILTER_SANITIZE_STRING);
         $option_value = filter_input(INPUT_POST, 'option_value', FILTER_SANITIZE_STRING);
-        $is_network_admin = filter_input(INPUT_POST, 'is_network_admin', FILTER_VALIDATE_BOOLEAN);
-        /**
-            v=1              // Version.
-            &tid=UA-XXXXX-Y  // Tracking ID / Property ID.
-            &cid=555         // Anonymous Client ID. sha265 hashed Site Name
-            &t=event         // Event hit type. 
-            &ec=video        // Event Category. Uninstall or Deactivate
-            &ea=play         // Event Action. Extension name
-            &el=holiday      // Event label. The reason selected (if other = other: + reason)
-            &ev=300          // Event value. 1 (always 1)
-        https://ga-dev-tools.appspot.com/hit-builder/?v=1&t=event&cid=154e479b1d2720ada46d6882ccc0283e227e17a24a912c7959f2f2d4797648c6&ec=deactivate&ea=wp-zamartz-admin&el=%20&ev=1
-        https://google-analytics.com/collect?v=1&t=event&cid=154e479b1d2720ada46d6882ccc0283e227e17a24a912c7959f2f2d4797648c6&ec=deactivate&ea=wp-zamartz-admin&el=%20&ev=1
-         */
-        $google_url = 'https://www.google-analytics.com/collect';
-        $site_url = get_site_url();
-        $site_hash_url = hash('sha256', $site_url);
+        if ('plugin_other' != $option_label) {
+            $is_network_admin = filter_input(INPUT_POST, 'is_network_admin', FILTER_VALIDATE_BOOLEAN);
 
-        $build_url_array = array(
-            'v'    => '1',
-            'tid'   => 'UA-15080734-8',
-            'cid' =>  $site_hash_url,
-            't' => 'event',
-            'ec' => $this->plugin_name,
-            'ea' => 'deactivate',
-            'el' => $option_label . '+' . $option_value,
-            'ev' => '1',
-        );
-        $args = array(
-            'body'        => $build_url_array,
-        );
-        $remote_request = wp_remote_post($google_url, $args);
-        if ($remote_request['response']['code'] === 200) {
-            echo json_encode(array('status' => true, 'message' => __('Thank you for your feedback!')));
+            $event_data = array(
+                'ec' => $this->plugin_name,
+                'ea' => 'deactivate',
+                'el' => $option_label . '+' . $option_value,
+            );
+            $remote_request = send_zamartz_tracker_request($event_data);
+
+            if ($remote_request['response']['code'] === 200) {
+                echo json_encode(array('status' => true, 'message' => __('Thank you for your feedback!')));
+            } else {
+                echo json_encode(array('status' => false, 'message' => __('Feedback could not be submitted. Plugin deactivated.')));
+            }
         } else {
-            echo json_encode(array('status' => false, 'message' => __('Feedback could not be submitted. Plugin deactivated.')));
+            echo json_encode(array('status' => true, 'message' => __('Thank you for using our plugin!')));
         }
         deactivate_plugins($this->plugin_url['base_plugin_name'], false, $is_network_admin);
         die();

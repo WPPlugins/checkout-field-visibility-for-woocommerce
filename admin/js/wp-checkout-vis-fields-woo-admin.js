@@ -115,8 +115,24 @@
 					$('.zamartz-wrapper').on('change', '.woo-checkout-rule-set-priority', function () {
 						visCheckout.paid_error($(this));
 					});
-					$('.zamartz-wrapper[data-input_prefix="woo_checkout_"]').on('change', '.switch', function () {
+					$('.zamartz-wrapper').on('change', '.woo-checkout-rule-set-message-type', function () {
 						visCheckout.paid_error($(this));
+					});
+					$('.zamartz-wrapper').on('keydown', '.woo-checkout-rule-set-message', function () {
+						visCheckout.paid_error($(this));
+					});
+					$('.zamartz-wrapper[data-input_prefix="woo_checkout_"]').on('change', '.switch', function () {
+						if (!$((this).parent().hasClass('zamartz-linked-checkbox-switch'))){
+							visCheckout.paid_error($(this));
+						}
+					});
+					$('.zamartz-wrapper').on('click', '.woo-checkout-paid-feature', function (e) {
+						e.preventDefault();
+						visCheckout.paid_error($(this).parent());
+					});
+					$('.zamartz-linked-checkbox-switch').on('click', '.zamartz-checkbox', function (e) {
+						e.preventDefault();
+						visCheckout.paid_error($(this).parent());
 					});
 				}
 
