@@ -388,11 +388,13 @@ class Woo_Checkout_Visibility_Front
         );
 
         $updated_address_fields = array();
-        foreach ($this->checkout_fields as $section_type => $section_data) {
-            foreach ($section_data as $field_name => $field_data) {
-                $name = str_replace(array('shipping_', 'billing_'), '', $field_name);
-                if (in_array($name, $address_fields)) {
-                    $updated_address_fields['#' . $field_name . '_field'] = $field_data['required'];
+        if (isset($this->checkout_fields) && !empty($this->checkout_fields)) {
+            foreach ($this->checkout_fields as $section_type => $section_data) {
+                foreach ($section_data as $field_name => $field_data) {
+                    $name = str_replace(array('shipping_', 'billing_'), '', $field_name);
+                    if (in_array($name, $address_fields)) {
+                        $updated_address_fields['#' . $field_name . '_field'] = $field_data['required'];
+                    }
                 }
             }
         }

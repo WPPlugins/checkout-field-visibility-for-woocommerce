@@ -3,10 +3,10 @@ Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
 Requires at least: 4.0.0
-Tested up to: 5.5.1
+Tested up to: 5.6.0
 Requires PHP: 7.2
 Requires WooCommerce at least: 3.0.0
-Tested WooCommerce up to: 4.5.2
+Tested WooCommerce up to: 4.8.0
 Stable Tag: trunk
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -135,6 +135,11 @@ For now, buy any extension, including this one, and upon activation of the API, 
 * NEW, RuleSet Condition = Create an Account Required
 * NEW, Ability to set or unset Required Fields
 * Updates to design and functionality
+
+= 1.2.1 =
+
+* Updated to correct minor update number
+* patch for loop that could reprot errors in log
 
 == Upgrade Notice ==
 
