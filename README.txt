@@ -2,15 +2,13 @@
 Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
-Requires at least: 4.0.0
-Tested up to: 5.6.0
-Requires PHP: 7.2
-Requires WooCommerce at least: 3.0.0
-Tested WooCommerce up to: 4.8.0
+Requires at least: 5.0.0
+Tested up to: 6.5.5
+Requires WooCommerce at least: 5.0.0
+Tested WooCommerce up to: 9.0.0
 Stable Tag: trunk
-License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
-
+Requires PHP: 7.0
+License: GPLv3
 Allows for the hiding of WooCommerce billing and shipping fields, based on the relevant conditional rule set(s) defined.
 
 == Description ==
@@ -140,6 +138,12 @@ For now, buy any extension, including this one, and upon activation of the API, 
 
 * Updated to correct minor update number
 * patch for loop that could reprot errors in log
+
+= 1.2.3 =
+
+* core ZAMARTZ update
+
+* general admin bug edgecase fixes
 
 == Upgrade Notice ==
 

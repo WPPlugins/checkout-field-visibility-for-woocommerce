@@ -86,9 +86,6 @@ class Woo_Checkout_Visibility_Front
         //Set plugin paid vs free information
         $this->set_plugin_api_data();
 
-        // Reset update terms and condition DB value state
-        add_action('admin_init', array($this, 'reset_terms_and_conditions_state'));
-
         $hide_billing_fields_toggle = get_option("{$this->plugin_input_prefix}hide_billing_fields_toggle");
         if ($hide_billing_fields_toggle === 'yes') {
             add_filter('woocommerce_billing_fields', array($this, "{$this->plugin_input_prefix}hide_fields"), 20);
@@ -361,7 +358,7 @@ class Woo_Checkout_Visibility_Front
                     if ($field_name == $name . '_hide' && $field_value == 'yes') {
                         unset($fields[$name]);
                         // if field is checked for required
-                    } elseif ($field_name == $name . '_required' && $section_data[$name][$name . '_hide'] == 'no' && $fields[$name]) {
+                    } elseif ($field_name == $name . '_required' && $section_data[$name][$name . '_hide'] == 'no' && isset( $fields[$name] ) ) {
                         // if tri state required is marked 'yes'
                         if ($field_value == 'yes') {
                             $fields[$name]['required'] = true;
@@ -565,14 +562,6 @@ class Woo_Checkout_Visibility_Front
     }
 
     /**
-     * Set the status for terms and conditions checkbox on admin_init
-     */
-    public function reset_terms_and_conditions_state()
-    {
-        update_option("{$this->plugin_input_prefix}term_and_condition_checkout_hide", 'no');
-    }
-
-    /**
      * Set the status for terms and conditions checkbox using filter
      */
     public function set_terms_and_conditions_state()
@@ -609,7 +598,8 @@ class Woo_Checkout_Visibility_Front
          * Set terms and conditions.
          * Update option utilized due to AJAX refresh nature of the checkout order total table
          */
-        if (!empty($_terms_and_conditions) && $_terms_and_conditions == 'yes') {
+        
+        if (!empty($_terms_and_conditions) ) {
             update_option("{$this->plugin_input_prefix}term_and_condition_checkout_hide", $_terms_and_conditions);
         }
 

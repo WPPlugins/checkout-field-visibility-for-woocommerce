@@ -136,13 +136,26 @@
                     }
                 });
                 var serialize_data = form.serialize();
-                form.find('select').each(function () {
-                    if ($(this).val() == null) {
-                        var name = $(this).attr('name')
-                        var encodedUrl = encodeURIComponent(name);
-                        serialize_data = serialize_data + '&' + encodedUrl;
-                    }
-                });
+                
+                var pageChk = form.find('input[name=_wp_http_referer]').val();
+                if( pageChk.indexOf("billing_field_visibility") >= 0 ){
+                    form.find('select').each(function () {
+                        if ( $(this).val() == null ) {
+                            var name = $(this).attr('name');
+                            var encodedUrl = encodeURIComponent(name);
+                            serialize_data = serialize_data + '&' + encodedUrl;
+                        }
+                    });
+                }
+                else {
+                    form.find('select').each(function () {
+                        if ( $(this).val().length === 0 ) {
+                            var name = $(this).attr('name');
+                            var encodedUrl = encodeURIComponent(name);
+                            serialize_data = serialize_data + '&' + encodedUrl;
+                        }
+                    });
+                }
 
                 var data = {
                     form_data: serialize_data
