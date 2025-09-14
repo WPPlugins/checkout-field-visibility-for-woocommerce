@@ -1,21 +1,21 @@
-=== Checkout Field Visibility for WooCommerce ===
+=== Checkout Field Visibility for eCommerce ===
 Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
-Tags: checkout field customizer, woocommerce checkout fields, ecommerce, billing, shipping, zamartz
+Tags: checkout field, ecommerce, billing, shipping, zamartz
 Requires at least: 5.0.0
-Tested up to: 6.5.5
+Tested up to: 6.8.2
 Requires WooCommerce at least: 5.0.0
-Tested WooCommerce up to: 9.0.0
+Tested WooCommerce up to: 9.9.5
 Stable Tag: trunk
 Requires PHP: 7.0
 License: GPLv3
-Allows for the hiding of WooCommerce billing and shipping fields, based on the relevant conditional rule set(s) defined.
+Allows for the hiding of billing and shipping fields, based on the relevant conditional rule set(s) defined.
 
 == Description ==
 
 The Biggest update to the Checkout Field Visibility Settings yet.
 
-The plugin adds administrative functionality to the WooCommerce checkout allowing for conditional logic to unset Billing and Shipping Fields. Multiple rule sets can be applied to the same checkout allowing one condition or many to unset a single field or multiple fields at the same time.
+The plugin adds administrative functionality to the  checkout allowing for conditional logic to unset Billing and Shipping Fields. Multiple rule sets can be applied to the same checkout allowing one condition or many to unset a single field or multiple fields at the same time.
 
 This no-coding approach helps achieve removing checkout features not needed for country specific checkouts or if trying to get email acquisitions with a freemium model. 
 
@@ -144,6 +144,10 @@ For now, buy any extension, including this one, and upon activation of the API, 
 * core ZAMARTZ update
 
 * general admin bug edgecase fixes
+
+= 1.3.0 =
+
+* level set (no substantial updates)
 
 == Upgrade Notice ==
 

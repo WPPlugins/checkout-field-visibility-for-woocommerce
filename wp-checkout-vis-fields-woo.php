@@ -8,10 +8,10 @@
  * @package           Wp_Woo_Checkout_Vis_Fields
  *
  * @wordpress-plugin
- * Plugin Name:       Checkout Field Visibility for WooCommerce
+ * Plugin Name:       Checkout Field Visibility for eCommerce
  * Plugin URI:        https://zamartz.com/product/woocommerce-checkout-field-visibility/
  * Description:       The plugin is responsible for hiding billing and shipping fields based on the relevant conditional rule set defined.
- * Version:           1.2.3
+ * Version:           1.3.0
  * Author:            Zachary Martz
  * Author URI:        https://zamartz.com
  * License:           GPL-2.0+
