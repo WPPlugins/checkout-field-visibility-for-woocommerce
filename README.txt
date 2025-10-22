@@ -149,6 +149,11 @@ For now, buy any extension, including this one, and upon activation of the API, 
 
 * level set (no substantial updates)
 
+= 1.4.0 =
+
+* Security fix: Patched a path traversal vulnerability in admin settings
+* Improved input validation for admin settings tabs
+
 == Upgrade Notice ==
 
 NEW Features added to premium version, while still at the same price!

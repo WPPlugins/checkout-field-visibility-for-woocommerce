@@ -55,8 +55,14 @@ class Zamartz_Network_Settings
 			),
 		);
 
+		// Get allowed tab slugs from the tab_list
+		$allowed_tabs = array_map(function($item) {
+			return $item['slug'];
+		}, $tab_list);
+
 		$current_tab = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_STRING);
-		if (empty($current_tab)) {
+		// Validate tab against allowed values
+		if (empty($current_tab) || !in_array($current_tab, $allowed_tabs, true)) {
 			$current_tab = 'extensions';
 		}
 
@@ -81,8 +87,25 @@ class Zamartz_Network_Settings
 	 */
 	public function get_page_content($current_tab, $current_section)
 	{
+		// Define allowed tabs
+		$allowed_tabs = array('extensions', 'plugins', 'addons');
+		
+		// Additional validation to prevent path traversal
+		if (!in_array($current_tab, $allowed_tabs, true)) {
+			$current_tab = 'extensions'; // Default to extensions if invalid
+		}
+		
+		// Ensure the file exists before requiring it
+		$file_path = $this->zamartz_settings_path . "/class-network-settings-{$current_tab}.php";
+		if (!file_exists($file_path)) {
+			// Fallback to extensions if file doesn't exist
+			$current_tab = 'extensions';
+			$file_path = $this->zamartz_settings_path . "/class-network-settings-extensions.php";
+		}
+		
 		//Add respective class file
-		require_once $this->zamartz_settings_path . "/class-network-settings-{$current_tab}.php";
+		require_once $file_path;
+		
 		//Dynamically define class name
 		$class_name = 'Zamartz_Network_Settings_' . ucfirst($current_tab);
 
