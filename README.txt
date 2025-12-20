@@ -154,6 +154,11 @@ For now, buy any extension, including this one, and upon activation of the API, 
 * Security fix: Patched a path traversal vulnerability in admin settings
 * Improved input validation for admin settings tabs
 
+= 1.5.0 =
+
+* update accepted product ids
+* improved order total validation
+
 == Upgrade Notice ==
 
 NEW Features added to premium version, while still at the same price!

@@ -416,7 +416,7 @@ class Woo_Checkout_Visibility_Front
         $condition_type = 'amount';
         switch ($condition) {
             case 'order_total':
-                $amount = $woocommerce->cart->total;
+                $amount = WC()->cart->get_cart_contents_total();
                 break;
             case 'order_subtotal':
                 $amount = $woocommerce->cart->get_cart_subtotal();

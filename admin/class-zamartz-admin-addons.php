@@ -67,7 +67,7 @@ class Woo_Checkout_Admin_Settings_Addons
         $this->set_accordion_loop_order();
 
         //Set valid product IDs for API integration
-        $product_id_array = array(25625, 25626, 25627, 25628);
+        $product_id_array = array(25625, 25626, 25627, 25628, 290, 291, 292, 293);
         $this->set_valid_product_id($product_id_array);
 
         //Add filter to add/remove sub-navigation for each tab
