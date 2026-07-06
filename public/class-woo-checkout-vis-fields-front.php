@@ -28,6 +28,13 @@ class Woo_Checkout_Visibility_Front
     use Zamartz_General;
 
     /**
+     * Shared rules evaluator.
+     *
+     * @var Woo_Checkout_Vis_Fields_Rule_Evaluator
+     */
+    private $rule_evaluator;
+
+    /**
      * Form settings data
      *
      * @since    1.0.0
@@ -85,6 +92,14 @@ class Woo_Checkout_Visibility_Front
 
         //Set plugin paid vs free information
         $this->set_plugin_api_data();
+
+        require_once $this->plugin_url['includes_path'] . '/class-woo-checkout-vis-fields-rule-evaluator.php';
+        $this->rule_evaluator = new Woo_Checkout_Vis_Fields_Rule_Evaluator($this->plugin_input_prefix);
+
+        if (!class_exists('Woo_Checkout_Vis_Fields_Blocks')) {
+            require_once $this->plugin_url['public_path'] . '/class-woo-checkout-vis-fields-blocks.php';
+        }
+        new Woo_Checkout_Vis_Fields_Blocks($core_instance);
 
         $hide_billing_fields_toggle = get_option("{$this->plugin_input_prefix}hide_billing_fields_toggle");
         if ($hide_billing_fields_toggle === 'yes') {
@@ -171,6 +186,10 @@ class Woo_Checkout_Visibility_Front
      */
     public function woo_checkout_hide_fields($fields)
     {
+        if (class_exists('Woo_Checkout_Vis_Fields_Blocks') && Woo_Checkout_Vis_Fields_Blocks::is_block_checkout()) {
+            return $fields;
+        }
+
         //Get option if section is enabled/disabled
         $key_name = key($fields);
         if (strpos($key_name, 'shipping') !== false) {
@@ -182,80 +201,29 @@ class Woo_Checkout_Visibility_Front
         }
 
         $this->section_type = $section_type;
-        $this->woo_checkout_set_form_data();
+        $evaluation = $this->rule_evaluator->evaluate_section_for_classic($section_type);
+        $section_data = $evaluation['section_data'];
 
-        $plugin_status = $this->get_plugin_status();
-
-        if ($plugin_status === false) {
-
-            $first_name = $this->form_data["{$this->plugin_input_prefix}{$section_type}_first_name"];
-
-            if ($first_name == false) {
-                return $fields;
-            }
-
-            $array_key_list = array_keys($first_name);
-
-            $section_data = $this->get_account_address_array($section_type, $array_key_list[0]);
-
-            //Unset field based on current condition
-            return $this->woo_checkout_unset_field($section_data, $fields);
-        }
-
-        $_rule_set_priority =  $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_set_priority"];
-
-        if ($_rule_set_priority == false) {
+        if (empty($section_data)) {
             return $fields;
         }
 
-        //Define order in which the ruleset accordion are run - works in paid version of the plugin
-        $rule_set_priority = $this->sort_key_by_value_ascending($_rule_set_priority);
+        $fields = $this->woo_checkout_unset_field($section_data, $fields);
+        $this->apply_other_checkout_settings($evaluation['other']);
 
-        foreach ($rule_set_priority as $loop_index => $value) {
-            $break_loop = false;
-            $rule_toggle = $this->form_data["{$this->plugin_input_prefix}{$section_type}_rule_toggle"][$loop_index];
-            $condition_subfield = $this->form_data["{$this->plugin_input_prefix}{$section_type}_condition_subfield"][$loop_index];
+        if (is_checkout()) {
+            $section_notices = $this->rule_evaluator->get_qualifying_notices_for_section($section_type);
+            foreach ($section_notices as $section_notice) {
+                if (empty($section_notice['ruleset_type']) || empty($section_notice['message'])) {
+                    continue;
+                }
 
-            if ($rule_toggle == 'yes' && $condition_subfield != '') {
-                // Stop other rules if current is toggled as yes
-                $break_loop = true;
-            } elseif ($condition_subfield == '') {
-                continue;
-            }
-
-            //Check if current condition matches
-            $condition =  $this->form_data["{$this->plugin_input_prefix}{$section_type}_conditions"][$loop_index];
-            $operator =  $this->form_data["{$this->plugin_input_prefix}{$section_type}_operator"][$loop_index];
-
-            $is_condition_true = $this->woo_checkout_condition_check($condition, $operator, $condition_subfield);
-
-            if ($is_condition_true === false && $break_loop !== true) {
-                continue;
-            } elseif ($is_condition_true === false && $break_loop === true) {
-                break;
-            }
-
-            //Get account and address section data
-            $section_data = $this->get_account_address_array($section_type, $loop_index);
-
-            // Unset field based on current condition
-            $fields = $this->woo_checkout_unset_field($section_data, $fields);
-
-            $this->woo_checkout_other_checkout_settings($section_type, $loop_index);
-
-            // Show notices on the checkout page
-            if (is_checkout()) {
-                $this->woo_checkout_notices($section_data, $section_type);
-            }
-
-            if ($break_loop) {
-                break;
+                echo $this->woo_checkout_generate_notices_html($section_notice['ruleset_type'], $section_notice['message']);
             }
         }
 
         $this->checkout_fields[$section_type] = $fields;
 
-        //Return fields
         return $fields;
     }
 
@@ -264,13 +232,7 @@ class Woo_Checkout_Visibility_Front
      */
     public function get_plugin_status()
     {
-        $api_license_key = get_option("{$this->plugin_input_prefix}api_license_key");
-        $api_get_response = get_option("{$this->plugin_input_prefix}api_get_response");
-        if (!empty($api_license_key) && !empty($api_get_response) && isset($api_get_response->activated) && $api_get_response->activated === true) {
-            return true;
-        } else {
-            return false;
-        }
+        return $this->rule_evaluator->is_paid();
     }
 
     /**
@@ -409,139 +371,6 @@ class Woo_Checkout_Visibility_Front
      * 
      * @since   1.0.0
      */
-    public function woo_checkout_condition_check($condition, $operator, $condition_subfield)
-    {
-        global $woocommerce;
-
-        $condition_type = 'amount';
-        switch ($condition) {
-            case 'order_total':
-                $amount = WC()->cart->get_cart_contents_total();
-                break;
-            case 'order_subtotal':
-                $amount = $woocommerce->cart->get_cart_subtotal();
-                break;
-            case 'shipping_amount':
-                $amount = $woocommerce->cart->get_cart_shipping_total();
-                break;
-            case 'tax_amount':
-                $amount = $woocommerce->cart->get_total_tax();
-                break;
-            default:
-                $condition_type = 'dropdown';
-                break;
-        }
-        //Check operator that needs to be applied
-        if ($condition_type === 'amount') {
-            return $this->woo_checkout_check_amount_condition($amount, $operator, $condition_subfield);
-        } elseif ($condition_type === 'dropdown') {
-            $cart_data = $woocommerce->cart->get_cart();
-            if (!empty($cart_data)) {
-                return $this->woo_checkout_is_id_exists($condition, $operator, $condition_subfield);
-            } else {
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Return boolean based on selected operator and value
-     */
-    public function woo_checkout_check_amount_condition($amount, $operator, $condition_subfield)
-    {
-        //Remove any symbols prior to actual value
-        $amount = floatval(preg_replace('#[^\d.]#', '', $amount));
-
-        //Operator based conditional check
-        if ($operator == 'less_than') {
-            return ($amount < $condition_subfield);
-        } elseif ($operator == 'greater_than') {
-            return ($amount > $condition_subfield);
-        } elseif ($operator == 'less_than_equal') {
-            return ($amount <= $condition_subfield);
-        } elseif ($operator == 'greater_than_equal') {
-            return ($amount >= $condition_subfield);
-        } elseif ($operator == 'equal') {
-            return ($amount == $condition_subfield);
-        } else {
-            return false;
-        }
-    }
-
-    /**
-     * Check if id exists in the cart. ID can be either product, variation, category or coupon
-     * 
-     * @since   1.0.0
-     */
-    public function woo_checkout_is_id_exists($condition, $operator, $condition_subfield)
-    {
-        $ids_in_cart = $this->woo_checkout_get_cart_id_array($condition);
-        foreach ($condition_subfield as $id) {
-            if (($operator === 'contains' || $operator === 'is') && in_array($id, $ids_in_cart)) {
-                return true;
-            } elseif (($operator === 'not_contain' || $operator === 'is_not') && in_array($id, $ids_in_cart)) {
-                return false;
-            }
-        }
-        if ($operator === 'contains' || $operator === 'is') {
-            return false;
-        } else {
-            return true;
-        }
-    }
-
-    /**
-     * Checks cart and creates an array with list of all existing ids based on condition type
-     * 
-     * @since   1.0.0
-     */
-    public function woo_checkout_get_cart_id_array($condition_type)
-    {
-        global $woocommerce;
-        $cart_data = $woocommerce->cart->get_cart();
-        $id_array_list = [];
-        if ($condition_type === 'product_in_cart') {
-            foreach ($cart_data as $cart) {
-                $product_id = $cart['product_id'];
-                if (!in_array($product_id, $id_array_list)) {
-                    $id_array_list[] = $product_id;
-                }
-            }
-        } elseif ($condition_type === 'product_variations') {
-            foreach ($cart_data as $cart) {
-                $variation_id = $cart['variation_id'];
-                if ($variation_id !== 0 && !in_array($variation_id, $id_array_list)) {
-                    $id_array_list[] = $variation_id;
-                }
-            }
-        } elseif ($condition_type === 'product_categories') {
-            foreach ($cart_data as $cart) {
-                $product_id = $cart['product_id'];
-                $product_category_array = get_the_terms($product_id, 'product_cat');
-                foreach ($product_category_array as $category) {
-                    if (!in_array($category->term_id, $id_array_list)) {
-                        $id_array_list[] = $category->term_id;
-                    }
-                }
-            }
-        } elseif ($condition_type === 'coupon_applied') {
-            $coupons = $woocommerce->cart->get_applied_coupons();
-            foreach ($coupons as $coupon_code) {
-                $id_array_list[] = wc_get_coupon_id_by_code($coupon_code);
-            }
-        } elseif ($condition_type === 'customer_roles') {
-            if (is_user_logged_in()) {
-                $user = wp_get_current_user();
-                $id_array_list = (array) $user->roles;
-            } else {
-                $id_array_list = array();
-            }
-        }
-        return $id_array_list;
-    }
-
     /**
      * Show notices on checkout page based on the settings defined on backend
      * 
@@ -566,6 +395,10 @@ class Woo_Checkout_Visibility_Front
      */
     public function set_terms_and_conditions_state()
     {
+        if (class_exists('Woo_Checkout_Vis_Fields_Blocks') && Woo_Checkout_Vis_Fields_Blocks::is_block_checkout()) {
+            return true;
+        }
+
         $term_condition = get_option("{$this->plugin_input_prefix}term_and_condition_checkout_hide");
         if ($term_condition == 'yes') {
             return false;
@@ -575,47 +408,30 @@ class Woo_Checkout_Visibility_Front
     }
 
     /**
-     * Show/hide or make it required/not-required based on 'other checkout fields' in the admin settings
-     * Show/hide the terms and conditions checkbox.
-     * Show/hide the 'create account' checkbox.
-     * Required/not-required 'create account'
-     * Required/not-required 'customer logged-in'
+     * Apply other checkout settings from evaluated actions.
+     *
+     * @param array $other Other checkout actions.
      */
-    public function woo_checkout_other_checkout_settings($section_type, $loop_index)
+    private function apply_other_checkout_settings($other)
     {
-
-        $plugin_status = $this->get_plugin_status();
-        if ($plugin_status == false) {
+        if (empty($other)) {
             return;
         }
 
-        $_terms_and_conditions = $this->form_data["{$this->plugin_input_prefix}{$section_type}_term_conditions"][$loop_index];
-        $_create_account_hide = $this->form_data["{$this->plugin_input_prefix}{$section_type}_create_account"][$loop_index];
-        $_create_account_required = $this->form_data["{$this->plugin_input_prefix}{$section_type}_create_account_switch"][$loop_index];
-        $_customer_logged_in_required = $this->form_data["{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch"][$loop_index];
-
-        /**
-         * Set terms and conditions.
-         * Update option utilized due to AJAX refresh nature of the checkout order total table
-         */
-        
-        if (!empty($_terms_and_conditions) ) {
-            update_option("{$this->plugin_input_prefix}term_and_condition_checkout_hide", $_terms_and_conditions);
+        if (!empty($other['hide_terms'])) {
+            update_option("{$this->plugin_input_prefix}term_and_condition_checkout_hide", 'yes');
         }
 
-        // Show/hide create account checkbox on the checkout page
-        if (!empty($_create_account_hide) && $_create_account_hide == 'yes') {
-            $this->create_account_hide = $_create_account_hide;
+        if (!empty($other['create_account_hide'])) {
+            $this->create_account_hide = 'yes';
         }
 
-        // Required/not-required 'create account' checkbox on the checkout page
-        if (!empty($_create_account_required) && $_create_account_required != 'default') {
-            $this->create_account_required = $_create_account_required;
+        if (!empty($other['create_account_required'])) {
+            $this->create_account_required = 'yes';
         }
 
-        // Required/not-required 'customer to be logged-in' on the checkout page
-        if (!empty($_customer_logged_in_required) && $_customer_logged_in_required != 'default') {
-            $this->customer_logged_in_required = $_customer_logged_in_required;
+        if (!empty($other['customer_logged_in_required'])) {
+            $this->customer_logged_in_required = 'yes';
         }
     }
 
@@ -624,6 +440,9 @@ class Woo_Checkout_Visibility_Front
      */
     public function set_other_checkout_fields_state($fields)
     {
+        if (class_exists('Woo_Checkout_Vis_Fields_Blocks') && Woo_Checkout_Vis_Fields_Blocks::is_block_checkout()) {
+            return $fields;
+        }
 
         if ($this->create_account_hide == 'yes') {
             // Hide checkbox based on set value

@@ -3,21 +3,23 @@ Contributors: zamartz
 Donate link: https://bt.zamartz.com/WooChecFielVis
 Tags: checkout field, ecommerce, billing, shipping, zamartz
 Requires at least: 5.0.0
-Tested up to: 6.8.2
+Tested up to: 7.0
 Requires WooCommerce at least: 5.0.0
-Tested WooCommerce up to: 9.9.5
-Stable Tag: trunk
+Tested WooCommerce up to: 10.9.3
+Stable tag: 2.0.0
 Requires PHP: 7.0
 License: GPLv3
 Allows for the hiding of billing and shipping fields, based on the relevant conditional rule set(s) defined.
 
 == Description ==
 
-The Biggest update to the Checkout Field Visibility Settings yet.
+The biggest update to Checkout Field Visibility yet — version 2.0.0 adds full WooCommerce Checkout Blocks support.
 
-The plugin adds administrative functionality to the  checkout allowing for conditional logic to unset Billing and Shipping Fields. Multiple rule sets can be applied to the same checkout allowing one condition or many to unset a single field or multiple fields at the same time.
+The plugin adds administrative functionality to the checkout allowing for conditional logic to unset Billing and Shipping Fields. Multiple rule sets can be applied to the same checkout allowing one condition or many to unset a single field or multiple fields at the same time.
 
-This no-coding approach helps achieve removing checkout features not needed for country specific checkouts or if trying to get email acquisitions with a freemium model. 
+**WooCommerce Checkout Blocks support (2.0.0):** Rules now apply to both classic shortcode checkout and the modern Checkout block. Field visibility, required states, section hiding, terms/create-account/logged-in rules, and ruleset messages are supported on block checkout. Add the Store Notices block above checkout to display qualifying ruleset messages.
+
+This no-coding approach helps achieve removing checkout features not needed for country specific checkouts or if trying to get email acquisitions with a freemium model.
 
 NEW, you can now update the "Requred" stats of fields and show WARNING, ERROR messages at chekout based on the RuleSet
 
@@ -101,6 +103,24 @@ For now, buy any extension, including this one, and upon activation of the API, 
 
 == Changelog ==
 
+= 2.0.0 =
+
+* NEW: WooCommerce Checkout Blocks support (first major blocks release)
+* NEW: Shared rules engine for classic and block checkout
+* NEW: Block checkout field hide/required via country locale and Store API validation
+* NEW: Block checkout support for hiding billing/shipping sections, terms, create account, and logged-in requirements
+* NEW: Ruleset messages display in the Store Notices block when placed on checkout
+* NEW: All qualifying ruleset messages can display when multiple rules match (paid)
+* NEW: Admin option to disable entire billing/shipping section on block checkout
+* IMPROVED: Order total and subtotal condition semantics aligned with WooCommerce cart totals
+* IMPROVED: Coupon matching supports coupon codes and legacy IDs
+* Tested up to WordPress 7.0 and WooCommerce 10.9.3
+
+= 1.5.0 =
+
+* update accepted product ids
+* improved order total validation
+
 = 1.0.0 =
 
 * Original version introduced. Replacing legacy plugin [WooCommerce Hide Bulling Fields](https://zamartz.com/product/woocommerce-hide-billing-fields/)
@@ -154,13 +174,12 @@ For now, buy any extension, including this one, and upon activation of the API, 
 * Security fix: Patched a path traversal vulnerability in admin settings
 * Improved input validation for admin settings tabs
 
-= 1.5.0 =
-
-* update accepted product ids
-* improved order total validation
-
 == Upgrade Notice ==
 
+= 2.0.0 =
+Major release: WooCommerce Checkout Blocks support. Classic checkout behavior is unchanged. Test block checkout after upgrading if you use the Checkout block.
+
+= 1.5.0 =
 NEW Features added to premium version, while still at the same price!
 
 == Buy Updgrade ==

@@ -198,6 +198,7 @@ class Woo_Checkout_Visibility_Settings
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_state"] = get_option("{$this->plugin_input_prefix}{$section_type}_state");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_city"] = get_option("{$this->plugin_input_prefix}{$section_type}_city");
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_postal_code"] = get_option("{$this->plugin_input_prefix}{$section_type}_postal_code");
+        $this->form_data["{$this->plugin_input_prefix}{$section_type}_disable_section"] = get_option("{$this->plugin_input_prefix}{$section_type}_disable_section");
 
         //Form address fields switch
         $this->form_data["{$this->plugin_input_prefix}{$section_type}_company_switch"] = get_option("{$this->plugin_input_prefix}{$section_type}_company_switch");
@@ -410,6 +411,12 @@ class Woo_Checkout_Visibility_Settings
                 'title' => __("Hide {$this->section_type} address fields", "wp-checkout-vis-fields-woo"),
                 'type' => 'checkbox',
                 'field_options' => array(
+                    '_disable_section' => array(
+                        'label' => __(ucfirst($this->section_type) . " — disable entire section (Blocks checkout)", "wp-checkout-vis-fields-woo"),
+                        'desc' => __("Hides the full billing or shipping block on Checkout Blocks when this rule matches.", "wp-checkout-vis-fields-woo"),
+                        'tooltip_desc' => __("Recommended for Checkout Blocks when most address fields should be hidden together.", "wp-checkout-vis-fields-woo"),
+                        'class' => 'woo-checkout-paid-feature',
+                    ),
                     '_company' => array(
                         'label' => __(ucfirst($this->section_type) . " Company", "wp-checkout-vis-fields-woo"),
                         'desc' => __("Warning: " . ucfirst($this->section_type) . " Company may be required for delivery", "wp-checkout-vis-fields-woo"),
@@ -1219,6 +1226,7 @@ class Woo_Checkout_Visibility_Settings
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_user_account_combination";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_create_account";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_customer_logged_in";
+            $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_disable_section";
 
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_conditions";
             $this->ignore_list[] = "{$this->plugin_input_prefix}{$this->section_type}_operator";

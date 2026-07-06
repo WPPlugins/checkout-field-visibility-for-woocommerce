@@ -464,10 +464,14 @@ class Wp_Woo_Checkout_Vis_Fields
 			new Woo_Checkout_Visibility_Settings($this);
 		}
 
-		/**
-		 * The class responsible for applying admin ruleset settings to checkout page fields.
-		 */
-		if (!class_exists('Woo_Checkout_Visibility_Front')) {
+        /**
+         * The class responsible for applying admin ruleset settings to checkout page fields.
+         */
+        if (!class_exists('Woo_Checkout_Vis_Fields_Blocks')) {
+            require_once $this->plugin_url['public_path'] . '/class-woo-checkout-vis-fields-blocks.php';
+        }
+
+        if (!class_exists('Woo_Checkout_Visibility_Front')) {
 			require_once $this->plugin_url['public_path'] . '/class-woo-checkout-vis-fields-front.php';
 			new Woo_Checkout_Visibility_Front($this);
 		}
