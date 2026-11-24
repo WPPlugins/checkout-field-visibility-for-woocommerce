@@ -1,7 +1,12 @@
 <?php
 
 /**
- * The Zamartz admin add-on settings specific functionality of the plugin. 
+ * The Paid Add-Ons tab (slug "addons"): activation only, one section per paid add-on.
+ *
+ * A paid add-on's settings go into its free plugin's section on the Plugins
+ * tab, never here. Plugins released before 2.4.0 put their whole screen here
+ * through zamartz_admin_addon_settings, and keep working.
+ *
  * The admin-specific functionality of the plugin.
  * Defines the plugin name, version, and all Zamartz settings related functionality.
  * 
@@ -26,11 +31,9 @@ class Zamartz_Settings_Addons
 	 *
 	 * @since    1.0.0
 	 */
-	public function init()
+	public function init($current_section = '')
 	{
-		//Get page settings
-		$this->page_settings['settings'] = $this->get_addon_settings();
-		$this->page_settings['information'] = $this->get_addon_information();
+		$this->page_settings = get_zamartz_tab_page_settings('addon', 'addons', $current_section);
 	}
 
 	/**

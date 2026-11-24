@@ -1,7 +1,6 @@
 <?php
-
 /**
- * The class is responsible for adding sections inside the WooCommerce settings page.
+ * The plugin's table on ZAMARTZ > Status.
  *
  * @link       https://zamartz.com
  * @since      1.0.0
@@ -10,125 +9,109 @@
  * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
  */
 
+defined( 'ABSPATH' ) || exit;
+
 /**
- * WooCommerce settings specific functionality of the plugin.
+ * Adds this plugin's table to ZAMARTZ > Status: the version, the section
+ * switches and how many rule sets each section has stored.
  *
- * Defines the settings for Status submenu
+ * The paid add-on adds its own rows (add-on version, license, last and next
+ * check) to the same table through zamartz_plugin_status_rows_woo_checkout_table.
+ * No license key, email or password is ever shown.
  *
+ * @since      1.0.0
  * @package    Wp_Woo_Checkout_Vis_Fields
  * @subpackage Wp_Woo_Checkout_Vis_Fields/admin
  * @author     Zachary Martz <zam@zamartz.com>
  */
-class Woo_Checkout_Admin_Status
-{
-    /**
-     * Incorporate the trait functionalities for Zamartz General in this class
-     * @see     zamartz/helper/trait-zamartz-general.php
-     * 
-     * Incorporate the trait functionalities for API methods in this class
-     * @see     zamartz/helper/trait-zamartz-api-methods.php
-     */
-    use Zamartz_General, Zamartz_API_Methods;
+class Woo_Checkout_Admin_Status {
 
-    /**
-     * Initialize the class and set its properties.
-     *
-     * @since    1.0.0
-     */
-    public function __construct($woo_checkout_settings_instance)
-    {
-        //Define plugin paramters
-        $this->set_plugin_data($woo_checkout_settings_instance);
+	/**
+	 * This plugin's key in the zamartz_plugin_status list. The add-on's rows filter is named after it.
+	 *
+	 * @since 4.0.0
+	 * @var string
+	 */
+	const STATUS_TABLE_KEY = 'woo_checkout_table';
 
-        //Content display settings for add-ons page
-        add_filter('zamartz_plugin_status', array($this, 'get_status_settings'), 10, 1);
-    }
+	/**
+	 * The plugin's name as people see it.
+	 *
+	 * @since 4.0.0
+	 * @var string
+	 */
+	private $plugin_display_name;
 
+	/**
+	 * The plugin version.
+	 *
+	 * @since 4.0.0
+	 * @var string
+	 */
+	private $version;
 
-    /**
-     * Status settings for zamartz admin
-     * 
-     * @since   1.0.0
-     */
-    public function get_status_settings($status_settings_array)
-    {
+	/**
+	 * Register the table.
+	 *
+	 * @since 1.0.0
+	 * @param Wp_Woo_Checkout_Vis_Fields $core_instance The core plugin object.
+	 */
+	public function __construct( $core_instance ) {
+		$this->plugin_display_name = $core_instance->plugin_display_name;
+		$this->version             = $core_instance->version;
 
-        $plugin_version = WP_WOO_CHECKOUT_VIS_FIELDS_VERSION;
-        $hide_shipping = get_option('woo_checkout_hide_shipping_fields_toggle');
-        $hide_billing = get_option('woo_checkout_hide_billing_fields_toggle');
+		add_filter( 'zamartz_plugin_status', array( $this, 'get_status_settings' ) );
+	}
 
-        //Define table data
-        $table_section_array = array(
-            'row_head' => array(
-                'title' =>  __($this->plugin_display_name . " Status", "wp-checkout-vis-fields-woo"),
-                'colspan' => 2
-            ),
-            'row_data' => array(
-                array(
-                    'column_data' => array(
-                        __("Plugin Version", "wp-checkout-vis-fields-woo"),
-                        $plugin_version
-                    ),
-                    'tabindex' => 0
-                ),
-                array(
-                    'column_data' => array(
-                        __("Hide Shipping Field", "wp-checkout-vis-fields-woo"),
-                        $hide_shipping
-                    ),
-                    'tabindex' => 0
-                ),
-                array(
-                    'column_data' => array(
-                        __("Hide Billing Field", "wp-checkout-vis-fields-woo"),
-                        $hide_billing
-                    ),
-                    'tabindex' => 0
-                ),
-                array(
-                    'column_data' => array(
-                        __("API Version", "wp-checkout-vis-fields-woo"),
-                        $this->plugin_api_version
-                    ),
-                    'tabindex' => 0
-                ),
-                array(
-                    'column_data' => array(
-                        __("API Authorization", "wp-checkout-vis-fields-woo"),
-                        $this->plugin_api_authorization
-                    ),
-                    'tabindex' => 0
-                )
-            )
-        );
+	/**
+	 * One row of the table, escaped.
+	 *
+	 * @since  4.0.0
+	 * @param  string $label The row's label.
+	 * @param  string $value The row's value.
+	 * @return array
+	 */
+	public static function get_status_row( $label, $value ) {
+		return array(
+			'column_data' => array( esc_html( $label ), esc_html( (string) $value ) ),
+			'tabindex'    => 0,
+		);
+	}
 
-        $api_get_response = get_option('woo_checkout_api_get_response');
-        $cron_schedule_details = $this->get_cron_schedule_details($api_get_response);
-        if (!empty($cron_schedule_details)) {
-            $table_section_array['row_data'][]  = array(
-                'column_data' => array(
-                    __("Cron current run", "wp-checkout-vis-fields-woo"),
-                    $cron_schedule_details['cron_previous_run']
-                ),
-                'tabindex' => 0
-            );
-            $table_section_array['row_data'][]  = array(
-                'column_data' => array(
-                    __("Cron next run", "wp-checkout-vis-fields-woo"),
-                    $cron_schedule_details['cron_next_run']
-                ),
-                'tabindex' => 0
-            );
-        }
+	/**
+	 * Add this plugin's table.
+	 *
+	 * @since  1.0.0
+	 * @param  array $status_settings_array The tables other plugins added.
+	 * @return array
+	 */
+	public function get_status_settings( $status_settings_array ) {
+		$status_settings_array = is_array( $status_settings_array ) ? $status_settings_array : array();
+		$on                    = __( 'On', 'checkout-field-visibility-for-woocommerce' );
+		$off                   = __( 'Off', 'checkout-field-visibility-for-woocommerce' );
 
-        $table_params = array(
-            'class' => 'zamartz-simple-table widefat'
-        );
-
-        $status_settings_array['woo_checkout_table'] = array(
-            'table_params' => $table_params,
-            'table_section_array' => $table_section_array
-        );
-        return $status_settings_array;
-    }
+		$status_settings_array[ self::STATUS_TABLE_KEY ] = array(
+			'table_params'        => array(
+				'class' => 'zamartz-simple-table widefat',
+			),
+			'table_section_array' => array(
+				'row_head' => array(
+					'title'   => esc_html(
+						/* translators: %s: the plugin's name. */
+						sprintf( __( '%s Status', 'checkout-field-visibility-for-woocommerce' ), $this->plugin_display_name )
+					),
+					'colspan' => 2,
+				),
+				'row_data' => array(
+					self::get_status_row( __( 'Plugin Version', 'checkout-field-visibility-for-woocommerce' ), $this->version ),
+					self::get_status_row( __( 'Hide Billing Fields', 'checkout-field-visibility-for-woocommerce' ), Woo_Checkout_Vis_Fields_Ruleset_Options::is_section_on( 'billing' ) ? $on : $off ),
+					self::get_status_row( __( 'Hide Shipping Fields', 'checkout-field-visibility-for-woocommerce' ), Woo_Checkout_Vis_Fields_Ruleset_Options::is_section_on( 'shipping' ) ? $on : $off ),
+					self::get_status_row( __( 'Billing rule sets saved', 'checkout-field-visibility-for-woocommerce' ), (string) count( Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( 'billing' ) ) ),
+					self::get_status_row( __( 'Shipping rule sets saved', 'checkout-field-visibility-for-woocommerce' ), (string) count( Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( 'shipping' ) ) ),
+					self::get_status_row( __( 'Paid add-on', 'checkout-field-visibility-for-woocommerce' ), defined( 'WOO_CHECKOUT_PAID_ADD_ON_VERSION' ) ? __( 'Active', 'checkout-field-visibility-for-woocommerce' ) : __( 'Not active', 'checkout-field-visibility-for-woocommerce' ) ),
+				),
+			),
+		);
+		return $status_settings_array;
+	}
 }

@@ -40,20 +40,22 @@ class Zamartz_Network_Dashboard
         $is_remove_ads = apply_filters('zamartz_network_is_remove_ads', false);
         $this->is_remove_ads = $is_remove_ads;
         $table_section_array = apply_filters('zamartz_network_dashboard_accordion_settings', array());
+        $table_section_array = is_array($table_section_array) ? $table_section_array : array();
         $addon_page_content = apply_filters('zamartz_network_dashboard_accordion_information', array());
         $site_list = apply_filters('zamartz_network_dashboard_active_addons_site_list', array());
+        $page_structure = array();
 
         $table_section_array['row_footer'] = array(
             'is_link' => array(
-                'link' => network_admin_url() . 'admin.php?page=zamartz-network-settings&tab=addons',
-                'title' => __("Manage Add-ons", "wp-zamartz-admin"),
-                'alt' => __("Click to see all {$this->plugin_display_name} settings", "wp-zamartz-admin"),
+                'link' => network_admin_url('admin.php?page=zamartz-network-settings&tab=addons'),
+                'title' => __("Manage Add-ons", "checkout-field-visibility-for-woocommerce"),
+                'alt' => __("Click to see all add-on settings", "checkout-field-visibility-for-woocommerce"),
             )
         );
         $accordion_settings = array(
             'type' => 'simple_accordion',
             'accordion_class' => '',
-            'title' => __('My Add-ons', "wp-zamartz-admin")
+            'title' => __('My Add-ons', "checkout-field-visibility-for-woocommerce")
         );
         ob_start();
         $this->generate_accordion_html($accordion_settings, $table_section_array);
@@ -86,7 +88,7 @@ class Zamartz_Network_Dashboard
         $accordion_settings = array(
             'type' => 'simple_accordion',
             'accordion_class' => 'site-active-add-ons',
-            'title' => __("Site with Active Add-ons", "wp-zamartz-admin")
+            'title' => __("Site with Active Add-ons", "checkout-field-visibility-for-woocommerce")
         );
         ob_start();
         $this->generate_accordion_html($accordion_settings, $table_section_array);
@@ -100,17 +102,18 @@ class Zamartz_Network_Dashboard
     {
         //Define settings for Add-on network dashboard accordion
         $table_section_array = array();
-        foreach ($site_list as $domain) {
+        foreach ((array) $site_list as $domain) {
+            if (!is_object($domain)) {
+                continue;
+            }
             $domain_url = $domain->domain . $domain->path;
-            $blog_id = $domain->blog_id;
-            $blog_details = get_blog_details(array('blog_id' => $blog_id));
-
-            $title = $blog_details->blogname;
-            $settings_url = '//' . $domain_url . 'wp-admin/admin.php?page=zamartz-settings&tab=addons';
+            $blog_details = get_blog_details(array('blog_id' => $domain->blog_id));
+            $title = is_object($blog_details) ? $blog_details->blogname : '';
+            $settings_url = get_admin_url($domain->blog_id, 'admin.php?page=zamartz-settings&tab=addons');
             $table_section_array['row_data'][] = array(
                 'data' => array(
-                    '<strong>' . __($title . ' (' . $domain_url . ')', "wp-zamartz-admin") . '</strong>',
-                    '<a href="' . $settings_url . '">' . __("Site Settings", "wp-zamartz-admin") . '</a>',
+                    '<strong>' . esc_html($title . ' (' . $domain_url . ')') . '</strong>',
+                    '<a href="' . esc_url($settings_url) . '">' . esc_html__("Site Settings", "checkout-field-visibility-for-woocommerce") . '</a>',
                 ),
             );
         }

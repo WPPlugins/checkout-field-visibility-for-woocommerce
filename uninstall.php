@@ -1,23 +1,25 @@
 <?php
-
 /**
- * Fired when the plugin is uninstalled.
+ * Runs when the plugin is deleted from the Plugins screen.
  *
- * When populating this file, consider the following flow
- * of control:
+ * Removes the free plugin's own data, by full name, on each site, and never
+ * anything of the paid add-on or the license (woo_checkout_api_*, the
+ * add-on's own settings and its events):
  *
- * - This method should be static
- * - Check if the $_REQUEST content actually is the plugin name
- * - Run an admin referrer check to make sure it goes through authentication
- * - Verify the output of $_GET makes sense
- * - Repeat with other user roles. Best directly by using the links/query string parameters.
- * - Repeat things for multisite. Once for a single site in the network, once sitewide.
+ * - The free plugin's options that are not rule set settings: the two
+ *   section switches, the closed-notice flag, and the terms option version
+ *   2.0.0 left behind.
+ * - The rule set settings it owns: the 11 hide settings and the condition,
+ *   operator and condition value of each section, every rule set's entry in
+ *   them included (the paid add-on's rule sets and conditions are stored in
+ *   these same options, which belong to the free plugin).
  *
- * This file may be updated more in future version of the Boilerplate; however, this is the
- * general skeleton and outline for how the file should work.
+ * The paid add-on removes only its own data when it is deleted (the license,
+ * its events and its paid-only settings) and never a free setting.
  *
- * For more information, see the following discussion:
- * https://github.com/tommcfarlin/WordPress-Plugin-Boilerplate/pull/123#issuecomment-28541913
+ * The free plugin schedules no event of its own (the license check is the
+ * add-on's), so none is cleared. Version 2.0.0 added the option prefix twice
+ * here and deleted nothing.
  *
  * @link       https://zamartz.com
  * @since      1.0.0
@@ -25,118 +27,44 @@
  * @package    Wp_Woo_Checkout_Vis_Fields
  */
 
-// If uninstall not called from WordPress, then exit.
-if (!defined('WP_UNINSTALL_PLUGIN')) {
-	exit;
-}
+defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-$zamartz_admin_event_tracker = get_option('wp_zamartz_admin_event_tracker');
-$plugin_input_prefix = 'woo_checkout_';	//Initialize input prefix
+require_once __DIR__ . '/includes/class-woo-checkout-vis-fields-ruleset-options.php';
 
-$option_list = array(
-	//Api credentials
-	$plugin_input_prefix . 'cron_log',
-	$plugin_input_prefix . 'api_license_key',
-	$plugin_input_prefix . 'api_password',
-	$plugin_input_prefix . 'api_product_id',
-	$plugin_input_prefix . 'api_purchase_emails',
-	$plugin_input_prefix . 'api_get_response',
-	$plugin_input_prefix . 'zamartz_api_admin_notice_data',
-	$plugin_input_prefix . 'network_admin_api_status',
-	//Shipping section
-	$plugin_input_prefix . 'shipping_first_name',
-	$plugin_input_prefix . 'shipping_last_name',
-	$plugin_input_prefix . 'shipping_email_address',
-	$plugin_input_prefix . 'shipping_phone_number',
-	$plugin_input_prefix . 'shipping_company',
-	$plugin_input_prefix . 'shipping_address_line_1',
-	$plugin_input_prefix . 'shipping_address_line_2',
-	$plugin_input_prefix . 'shipping_country',
-	$plugin_input_prefix . 'shipping_state',
-	$plugin_input_prefix . 'shipping_city',
-	$plugin_input_prefix . 'shipping_postal_code',
-	$plugin_input_prefix . 'shipping_conditions',
-	$plugin_input_prefix . 'shipping_operator',
-	$plugin_input_prefix . 'shipping_condition_subfield',
-	$plugin_input_prefix . 'shipping_rule_set_priority',
-	$plugin_input_prefix . 'shipping_rule_toggle',
-	//Billing section
-	$plugin_input_prefix . 'billing_first_name',
-	$plugin_input_prefix . 'billing_last_name',
-	$plugin_input_prefix . 'billing_email_address',
-	$plugin_input_prefix . 'billing_phone_number',
-	$plugin_input_prefix . 'billing_company',
-	$plugin_input_prefix . 'billing_address_line_1',
-	$plugin_input_prefix . 'billing_address_line_2',
-	$plugin_input_prefix . 'billing_country',
-	$plugin_input_prefix . 'billing_state',
-	$plugin_input_prefix . 'billing_city',
-	$plugin_input_prefix . 'billing_postal_code',
-	$plugin_input_prefix . 'billing_conditions',
-	$plugin_input_prefix . 'billing_operator',
-	$plugin_input_prefix . 'billing_condition_subfield',
-	$plugin_input_prefix . 'billing_rule_set_priority',
-	$plugin_input_prefix . 'billing_rule_toggle',
-	//Global Add-on settings	
-	$plugin_input_prefix . 'hide_shipping_fields_toggle',
-	$plugin_input_prefix . 'hide_billing_fields_toggle',
-	$plugin_input_prefix . 'results_returned',
-);
-
-if (!is_multisite()) {
-	//Clear all options
-	foreach ($option_list as $option_name) {
-		delete_option($plugin_input_prefix . $option_name);
+$woo_checkout_remove_site_data = static function () {
+	foreach ( Woo_Checkout_Vis_Fields_Ruleset_Options::FREE_GENERAL_SETTINGS as $woo_checkout_setting ) {
+		delete_option( Woo_Checkout_Vis_Fields_Ruleset_Options::PREFIX . $woo_checkout_setting );
 	}
-} else {
-	// get database of multisites
-	global $wpdb;
-	// get blog id list
-	$blog_ids = $wpdb->get_col("SELECT blog_id FROM $wpdb->blogs");
-	// store original id list
-	$original_blog_id = get_current_blog_id();
-	// cycle through blog ids
-	foreach ($blog_ids as $blog_id) {
-		switch_to_blog($blog_id);
-		//cycle through options
-		foreach ($option_list as $option_name) {
-			delete_option($plugin_input_prefix . $option_name);
+	foreach ( Woo_Checkout_Vis_Fields_Ruleset_Options::SECTION_TYPES as $woo_checkout_section_type ) {
+		foreach ( Woo_Checkout_Vis_Fields_Ruleset_Options::get_free_settings() as $woo_checkout_setting ) {
+			delete_option( Woo_Checkout_Vis_Fields_Ruleset_Options::get_option_name( $woo_checkout_section_type, $woo_checkout_setting ) );
 		}
 	}
-	// Set Back to Current Blog
-	restore_current_blog($original_blog_id);
+};
+
+if ( is_multisite() ) {
+	foreach ( get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	) as $woo_checkout_site_id ) {
+		switch_to_blog( (int) $woo_checkout_site_id );
+		$woo_checkout_remove_site_data();
+		restore_current_blog();
+	}
+} else {
+	$woo_checkout_remove_site_data();
 }
 
-if ($zamartz_admin_event_tracker === 'yes') {
-	$cache_string = time();
-    $tracker_url =  'https://zamartz.com/?api-secure-refrence&nocache='.$cache_string;
-
-	$site_url = get_site_url();
-	$site_hash_url = hash('sha256', $site_url);
-
-	$tracker_data = array(
-		'v'    => '1',
-		'cid' => $site_hash_url,
-		't' => 'event',
+// An anonymous "deleted" event, only if the site owner agreed to share them. The shared sender checks that itself.
+if ( ! function_exists( 'send_zamartz_tracker_request' ) ) {
+	require_once __DIR__ . '/admin/zamartz/helper/core-zamartz-functions.php';
+}
+send_zamartz_tracker_request(
+	array(
 		'ec' => 'wp-checkout-vis-fields-woo',
 		'ea' => 'delete',
 		'el' => 'plugin options deleted',
-		'ev' => '1',
-	);
-
-	wp_remote_request(
-		$tracker_url,
-		array(
-			'method'      => 'POST',
-			'timeout'     => 45,
-			'redirection' => 5,
-			'httpversion' => '1.0',
-			'blocking'    => true,
-			'headers'     => array(
-				'Content-Type' => 'application/json'
-			),
-			'body'        => wp_json_encode($tracker_data),
-			'cookies'     => array(),
-		)
-	);
-}
+	)
+);

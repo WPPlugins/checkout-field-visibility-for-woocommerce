@@ -1,28 +1,72 @@
 <?php
-
 /**
- * Shared rules engine for classic and block checkout.
+ * The rules engine: reads the saved rule sets and works out what checkout should do.
  *
- * @package Wp_Woo_Checkout_Vis_Fields
+ * @link       https://zamartz.com
+ * @since      2.0.0
+ *
+ * @package    Wp_Woo_Checkout_Vis_Fields
+ * @subpackage Wp_Woo_Checkout_Vis_Fields/includes
  */
 
-if ( ! defined( 'ABSPATH' ) ) {
-	exit;
-}
+defined( 'ABSPATH' ) || exit;
 
 /**
- * Evaluates checkout visibility rulesets and returns normalized actions.
+ * One class turns the saved rule sets into one plain result, with no output
+ * of its own. The classic checkout, the Checkout block and the server-side
+ * checks all apply that result, so the two checkout paths cannot disagree.
+ *
+ * The free plugin checks the first rule set of each section, with its order
+ * total condition, and hides its fields. Everything else is added through
+ * filters, which the paid add-on uses (and anyone may use):
+ *
+ * - woo_checkout_vis_fields_rulesets_to_check ( array( first rule set ), $section_type, $form_data, $all_ruleset_keys )
+ *       The rule sets to check, in order. The add-on returns every rule set by priority.
+ * - woo_checkout_vis_fields_condition_matches ( null, $condition, $operator, $value, $cart )
+ *       The answer for a condition the free plugin does not check (true or false).
+ *       Left null, the condition does not match.
+ * - woo_checkout_vis_fields_section_result ( $result, $section_type, $ruleset_key, $form_data )
+ *       What a qualifying rule set does, beyond hiding fields: required
+ *       fields, the whole section, the other checkout rules and its message.
+ * - woo_checkout_vis_fields_rule_stops_checking ( false, $section_type, $ruleset_key, $form_data )
+ *       Whether a rule set that qualified ends the checking. Only asked of a
+ *       rule set that qualified: one that did not qualify never stops anything.
+ * - woo_checkout_vis_fields_section_notices ( array(), $section_type, $qualifying_ruleset_keys, $form_data )
+ *       The messages to show at checkout (see format_notice()).
+ *
+ * When several rule sets qualify, the last one checked decides the section:
+ * its result replaces the earlier ones; nothing is merged.
+ *
+ * @since      2.0.0
+ * @package    Wp_Woo_Checkout_Vis_Fields
+ * @subpackage Wp_Woo_Checkout_Vis_Fields/includes
+ * @author     Zachary Martz <zam@zamartz.com>
  */
 class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 
 	/**
-	 * Option key prefix.
+	 * Option name prefix.
 	 *
+	 * @since 2.0.0
 	 * @var string
 	 */
 	private $plugin_input_prefix;
 
 	/**
+	 * The rule sets that qualified in the last check of each section.
+	 *
+	 * @since 4.0.0
+	 * @var array Section type => rule set numbers, in the order checked.
+	 */
+	private $qualifying_rulesets = array(
+		'billing'  => array(),
+		'shipping' => array(),
+	);
+
+	/**
+	 * Keep the option prefix.
+	 *
+	 * @since 2.0.0
 	 * @param string $plugin_input_prefix Plugin option prefix.
 	 */
 	public function __construct( $plugin_input_prefix = 'woo_checkout_' ) {
@@ -30,45 +74,43 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 	}
 
 	/**
-	 * Evaluate billing and shipping rules for block checkout.
+	 * The result for both sections, the checkout-wide rules and the messages, as the Checkout block receives it.
 	 *
-	 * @return array
+	 * @since  2.0.0
+	 * @return array billing, shipping, other, notices.
 	 */
 	public function evaluate_for_checkout() {
-		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+		if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
 			return $this->empty_payload();
 		}
 
-		$hide_billing  = get_option( "{$this->plugin_input_prefix}hide_billing_fields_toggle" );
-		$hide_shipping = get_option( "{$this->plugin_input_prefix}hide_shipping_fields_toggle" );
+		$billing  = $this->evaluate_section_if_on( 'billing' );
+		$shipping = $this->evaluate_section_if_on( 'shipping' );
 
-		$billing  = ( 'yes' === $hide_billing ) ? $this->evaluate_section( 'billing' ) : $this->empty_section_result();
-		$shipping = ( 'yes' === $hide_shipping ) ? $this->evaluate_section( 'shipping' ) : $this->empty_section_result();
+		$notices = array();
+		foreach ( array( 'billing', 'shipping' ) as $section_type ) {
+			if ( $this->is_section_on( $section_type ) ) {
+				$notices = array_merge( $notices, $this->collect_notices( $section_type ) );
+			}
+		}
 
 		return array(
 			'billing'  => $billing,
 			'shipping' => $shipping,
 			'other'    => $this->merge_other_actions( $billing, $shipping ),
-			'notices'  => $this->collect_all_qualifying_notices(),
+			'notices'  => $notices,
 		);
 	}
 
 	/**
-	 * Evaluate a single section and return classic-compatible section data.
+	 * The result for one section, in the shape the classic checkout uses.
 	 *
-	 * @param string $section_type billing|shipping.
-	 * @return array
+	 * @since  2.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return array section_data, other, notice.
 	 */
 	public function evaluate_section_for_classic( $section_type ) {
-		// Classic behavior respects the enable toggles (filters won't run if toggles are off),
-		// but keep this guard for parity when called directly.
-		$toggle = get_option( "{$this->plugin_input_prefix}hide_{$section_type}_fields_toggle" );
-		if ( 'yes' !== $toggle ) {
-			$result = $this->empty_section_result();
-		} else {
-		$result = $this->evaluate_section( $section_type );
-		}
-
+		$result = $this->evaluate_section_if_on( $section_type );
 		return array(
 			'section_data' => $result['section_data'],
 			'other'        => $result['other'],
@@ -77,109 +119,183 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 	}
 
 	/**
+	 * Every message of the rule sets that qualify in one section, in the order checked.
+	 *
+	 * @since  2.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return array
+	 */
+	public function get_qualifying_notices_for_section( $section_type ) {
+		if ( ! $this->is_section_on( $section_type ) ) {
+			return array();
+		}
+		$this->evaluate_section( $section_type );
+		return $this->collect_notices( $section_type );
+	}
+
+	/**
+	 * What each rule set the section checks would do if it applied, whatever its condition says now.
+	 *
+	 * The Checkout block draws its forms once, so a field any of these could
+	 * hide is drawn optional and hidden or shown on the page as the result
+	 * changes with the cart.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return array[] One section result per rule set, in the order checked.
+	 */
+	public function get_possible_section_results( $section_type ) {
+		if ( ! $this->is_section_on( $section_type ) ) {
+			return array();
+		}
+		$form_data        = Woo_Checkout_Vis_Fields_Ruleset_Options::load_section( $section_type );
+		$all_ruleset_keys = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( $section_type, $form_data );
+		if ( empty( $all_ruleset_keys ) ) {
+			return array();
+		}
+		$rulesets_to_check = apply_filters( 'woo_checkout_vis_fields_rulesets_to_check', array( $all_ruleset_keys[0] ), $section_type, $form_data, $all_ruleset_keys );
+		$results           = array();
+		foreach ( (array) $rulesets_to_check as $ruleset_key ) {
+			if ( Woo_Checkout_Vis_Fields_Ruleset_Options::is_ruleset_key( $ruleset_key ) && in_array( (int) $ruleset_key, $all_ruleset_keys, true ) ) {
+				$results[] = $this->build_ruleset_result( $section_type, (int) $ruleset_key, $form_data );
+			}
+		}
+		return $results;
+	}
+
+	/**
+	 * The rule sets that qualified in the last check of a section.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return int[]
+	 */
+	public function get_qualifying_rulesets( $section_type ) {
+		return isset( $this->qualifying_rulesets[ $section_type ] ) ? $this->qualifying_rulesets[ $section_type ] : array();
+	}
+
+	/**
+	 * The one rules engine of this request, shared by every part that applies its result (the paid add-on included).
+	 *
+	 * @since  4.0.0
+	 * @return Woo_Checkout_Vis_Fields_Rule_Evaluator
+	 */
+	public static function get_shared() {
+		static $shared = null;
+		if ( null === $shared ) {
+			$shared = new self( 'woo_checkout_' );
+		}
+		return $shared;
+	}
+
+	/**
+	 * Whether a section's switch is on ("Hide billing fields", "Hide shipping fields").
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return bool
+	 */
+	private function is_section_on( $section_type ) {
+		return 'yes' === get_option( "{$this->plugin_input_prefix}hide_{$section_type}_fields_toggle" );
+	}
+
+	/**
+	 * A section's result, or the empty result when its switch is off.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @return array
+	 */
+	private function evaluate_section_if_on( $section_type ) {
+		if ( ! $this->is_section_on( $section_type ) ) {
+			$this->qualifying_rulesets[ $section_type ] = array();
+			return $this->empty_section_result();
+		}
+		return $this->evaluate_section( $section_type );
+	}
+
+	/**
+	 * The payload when there is no cart.
+	 *
+	 * @since  2.0.0
 	 * @return array
 	 */
 	private function empty_payload() {
 		return array(
 			'billing'  => $this->empty_section_result(),
 			'shipping' => $this->empty_section_result(),
-			'other'    => $this->empty_other_actions(),
+			'other'    => self::empty_other_actions(),
 			'notices'  => array(),
 		);
 	}
 
 	/**
+	 * A section's result when no rule set qualifies.
+	 *
+	 * @since  2.0.0
 	 * @return array
 	 */
-	private function empty_section_result() {
+	public function empty_section_result() {
 		return array(
 			'matched_rule'    => null,
 			'disable_section' => false,
 			'fields'          => array(),
 			'section_data'    => array(),
-			'other'           => $this->empty_other_actions(),
+			'other'           => self::empty_other_actions(),
 			'notice'          => null,
 		);
 	}
 
 	/**
+	 * The checkout-wide rules, all off.
+	 *
+	 * @since  2.0.0
 	 * @return array
 	 */
-	private function empty_other_actions() {
+	public static function empty_other_actions() {
 		return array(
-			'hide_terms'                   => false,
-			'create_account_hide'          => false,
-			'create_account_required'      => false,
-			'create_account_default'       => false,
-			'customer_logged_in_required'  => false,
+			'hide_terms'                  => false,
+			'create_account_hide'         => false,
+			'create_account_required'     => false,
+			'create_account_default'      => false,
+			'customer_logged_in_required' => false,
 		);
 	}
 
 	/**
-	 * @param string $section_type billing|shipping.
+	 * Check one section's rule sets and return the result of the last one that qualifies.
+	 *
+	 * @since  2.0.0
+	 * @param  string $section_type billing or shipping.
 	 * @return array
 	 */
 	private function evaluate_section( $section_type ) {
-		$form_data = $this->load_section_form_data( $section_type );
-		$result    = $this->empty_section_result();
+		$this->qualifying_rulesets[ $section_type ] = array();
+		$result                                     = $this->empty_section_result();
 
-		if ( empty( $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name" ] ) ) {
+		$form_data        = Woo_Checkout_Vis_Fields_Ruleset_Options::load_section( $section_type );
+		$all_ruleset_keys = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( $section_type, $form_data );
+		if ( empty( $all_ruleset_keys ) ) {
 			return $result;
 		}
 
-		if ( ! $this->is_paid() ) {
-			$first_name = $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name" ];
-			$keys       = array_keys( $first_name );
-			if ( empty( $keys ) ) {
-				return $result;
+		// Free: the first stored rule set only, whatever its priority (as in version 2.0.0).
+		$rulesets_to_check = apply_filters( 'woo_checkout_vis_fields_rulesets_to_check', array( $all_ruleset_keys[0] ), $section_type, $form_data, $all_ruleset_keys );
+
+		foreach ( (array) $rulesets_to_check as $ruleset_key ) {
+			if ( ! Woo_Checkout_Vis_Fields_Ruleset_Options::is_ruleset_key( $ruleset_key ) || ! in_array( (int) $ruleset_key, $all_ruleset_keys, true ) ) {
+				continue;
 			}
-
-			$loop_index               = $keys[0];
-			$result['matched_rule']   = $loop_index;
-			$result['section_data'] = $this->build_section_data( $section_type, $form_data, $loop_index );
-			$result                 = $this->hydrate_section_result( $section_type, $result, $form_data, $loop_index );
-			return $result;
-		}
-
-		$rule_set_priority = $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_set_priority" ];
-		if ( empty( $rule_set_priority ) ) {
-			return $result;
-		}
-
-		$rule_set_priority = $this->sort_key_by_value_ascending( $rule_set_priority );
-
-		foreach ( $rule_set_priority as $loop_index => $value ) {
-			$break_loop         = false;
-			$rule_toggle        = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_toggle" ][ $loop_index ] )
-				? $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_toggle" ][ $loop_index ]
-				: 'no';
-			$condition_subfield = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_condition_subfield" ][ $loop_index ] )
-				? $form_data[ "{$this->plugin_input_prefix}{$section_type}_condition_subfield" ][ $loop_index ]
-				: '';
-
-			if ( 'yes' === $rule_toggle && '' !== $condition_subfield ) {
-				$break_loop = true;
-			} elseif ( '' === $condition_subfield ) {
+			$ruleset_key = (int) $ruleset_key;
+			if ( ! $this->ruleset_qualifies( $section_type, $ruleset_key, $form_data ) ) {
+				// A rule set that does not qualify never stops the checking.
 				continue;
 			}
 
-			$condition = $form_data[ "{$this->plugin_input_prefix}{$section_type}_conditions" ][ $loop_index ];
-			$operator  = $form_data[ "{$this->plugin_input_prefix}{$section_type}_operator" ][ $loop_index ];
+			$this->qualifying_rulesets[ $section_type ][] = $ruleset_key;
+			$result                                       = $this->build_ruleset_result( $section_type, $ruleset_key, $form_data );
 
-			$is_condition_true = $this->condition_matches( $condition, $operator, $condition_subfield );
-
-			if ( false === $is_condition_true && true !== $break_loop ) {
-				continue;
-			}
-			if ( false === $is_condition_true && true === $break_loop ) {
-				break;
-			}
-
-			$result['matched_rule']   = $loop_index;
-			$result['section_data']   = $this->build_section_data( $section_type, $form_data, $loop_index );
-			$result                   = $this->hydrate_section_result( $section_type, $result, $form_data, $loop_index );
-
-			if ( $break_loop ) {
+			if ( true === apply_filters( 'woo_checkout_vis_fields_rule_stops_checking', false, $section_type, $ruleset_key, $form_data ) ) {
 				break;
 			}
 		}
@@ -188,507 +304,232 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 	}
 
 	/**
-	 * @param string $section_type Section type.
-	 * @param array  $result Current result.
-	 * @param array  $form_data Form data.
-	 * @param int    $loop_index Rule index.
-	 * @return array
+	 * Whether a rule set's condition holds now.
+	 *
+	 * - No condition stored (a rule set saved by the free plugin of version
+	 *   2.0.0 or earlier, which could not store one, or "No condition"
+	 *   chosen): it always qualifies, as it always applied before.
+	 * - A condition with no value (an amount left empty): it never
+	 *   qualifies, as version 2.0.0 skipped it.
+	 * - Otherwise: the condition is checked (condition_matches()).
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @param  int    $ruleset_key  The rule set's number.
+	 * @param  array  $form_data    The section's stored values.
+	 * @return bool
 	 */
-	private function hydrate_section_result( $section_type, $result, $form_data, $loop_index ) {
-		$disable_section = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_disable_section" ][ $loop_index ] )
-			? $form_data[ "{$this->plugin_input_prefix}{$section_type}_disable_section" ][ $loop_index ]
-			: 'no';
-
-		$result['disable_section'] = ( 'yes' === $disable_section );
-		if ( $result['disable_section'] ) {
-			$result['section_data'] = $this->apply_disable_section_section_data( $section_type, $result['section_data'] );
+	public function ruleset_qualifies( $section_type, $ruleset_key, $form_data ) {
+		$condition = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'conditions', $ruleset_key, '' );
+		if ( ! is_string( $condition ) || '' === $condition ) {
+			return true;
 		}
-		$result['fields']          = $this->build_normalized_fields( $section_type, $result['section_data'] );
-		$result['other']           = $this->build_other_actions( $section_type, $form_data, $loop_index );
-		$result['notice']          = $this->build_notice( $section_type, $loop_index );
-
-		return $result;
+		$condition_value = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'condition_subfield', $ruleset_key, '' );
+		if ( '' === $condition_value || null === $condition_value || array() === $condition_value ) {
+			return false;
+		}
+		$operator = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'operator', $ruleset_key, '' );
+		return $this->condition_matches( $condition, is_string( $operator ) ? $operator : '', $condition_value );
 	}
 
 	/**
-	 * @param string $section_type Section type.
-	 * @param array  $section_data Section data.
+	 * What one qualifying rule set does: the fields it hides, then whatever the filter adds.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @param  int    $ruleset_key  The rule set's number.
+	 * @param  array  $form_data    The section's stored values.
 	 * @return array
 	 */
-	private function apply_disable_section_section_data( $section_type, $section_data ) {
-		$field_keys = array(
-			'first_name',
-			'last_name',
-			'email',
-			'phone',
-			'company',
-			'address_1',
-			'address_2',
-			'country',
-			'state',
-			'city',
-			'postcode',
-		);
+	private function build_ruleset_result( $section_type, $ruleset_key, $form_data ) {
+		$result                 = $this->empty_section_result();
+		$result['matched_rule'] = $ruleset_key;
 
-		foreach ( $field_keys as $field_key ) {
-			$field_name = "{$section_type}_{$field_key}";
-			if ( ! isset( $section_data[ $field_name ] ) || ! is_array( $section_data[ $field_name ] ) ) {
-				$section_data[ $field_name ] = array();
-			}
-			$section_data[ $field_name ][ $section_type . '_' . $field_key . '_hide' ] = 'yes';
+		$section_data = array();
+		foreach ( Woo_Checkout_Vis_Fields_Ruleset_Options::FIELD_KEYS as $setting => $woocommerce_key ) {
+			$field_name                  = "{$section_type}_{$woocommerce_key}";
+			$section_data[ $field_name ] = array(
+				"{$field_name}_hide" => Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, $setting, $ruleset_key, 'no' ),
+			);
 		}
+		$result['section_data'] = $section_data;
+		$result['fields']       = self::build_fields_from_section_data( $section_type, $section_data );
 
-		return $section_data;
+		$filtered_result = apply_filters( 'woo_checkout_vis_fields_section_result', $result, $section_type, $ruleset_key, $form_data );
+		return is_array( $filtered_result ) ? array_merge( $this->empty_section_result(), $filtered_result ) : $result;
 	}
 
 	/**
-	 * @param string $section_type Section type.
-	 * @param array  $section_data Classic section data.
-	 * @return array
+	 * The per-field result (hidden, required) from a section's field settings.
+	 *
+	 * hidden is true or false when a hide setting is stored, null otherwise;
+	 * required is the stored "required" switch ("yes", "no" or "default") or null.
+	 *
+	 * @since  2.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @param  array  $section_data "billing_company" => array( "billing_company_hide" => "yes", ... ).
+	 * @return array WooCommerce field key => array( hidden, required ).
 	 */
-	private function build_normalized_fields( $section_type, $section_data ) {
-		$map = $this->get_field_map( $section_type );
+	public static function build_fields_from_section_data( $section_type, $section_data ) {
 		$fields = array();
-
-		foreach ( $map as $woo_key => $meta ) {
-			$hide_key      = $section_type . '_' . $woo_key . '_hide';
-			$required_key  = $section_type . '_' . $woo_key . '_required';
-			$field_name    = $section_type . '_' . $woo_key;
+		foreach ( Woo_Checkout_Vis_Fields_Ruleset_Options::FIELD_KEYS as $woocommerce_key ) {
+			$field_name    = "{$section_type}_{$woocommerce_key}";
 			$field_payload = array(
 				'hidden'   => null,
 				'required' => null,
 			);
-
-			if ( isset( $section_data[ $field_name ][ $hide_key ] ) ) {
-				$field_payload['hidden'] = ( 'yes' === $section_data[ $field_name ][ $hide_key ] );
+			if ( isset( $section_data[ $field_name ][ "{$field_name}_hide" ] ) ) {
+				$field_payload['hidden'] = ( 'yes' === $section_data[ $field_name ][ "{$field_name}_hide" ] );
 			}
-
-			if ( isset( $section_data[ $field_name ][ $required_key ] ) ) {
-				$field_payload['required'] = $section_data[ $field_name ][ $required_key ];
+			if ( isset( $section_data[ $field_name ][ "{$field_name}_required" ] ) ) {
+				$field_payload['required'] = $section_data[ $field_name ][ "{$field_name}_required" ];
 			}
-
-			$fields[ $woo_key ] = $field_payload;
+			$fields[ $woocommerce_key ] = $field_payload;
 		}
-
 		return $fields;
 	}
 
 	/**
-	 * @param string $section_type Section type.
+	 * The messages of the rule sets that qualified in the last check of a section.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
 	 * @return array
 	 */
-	private function get_field_map( $section_type ) {
-		unset( $section_type );
-		return array(
-			'first_name' => array(),
-			'last_name'  => array(),
-			'email'      => array(),
-			'phone'      => array(),
-			'company'    => array(),
-			'address_1'  => array(),
-			'address_2'  => array(),
-			'country'    => array(),
-			'state'      => array(),
-			'city'       => array(),
-			'postcode'   => array(),
+	private function collect_notices( $section_type ) {
+		$notices = apply_filters(
+			'woo_checkout_vis_fields_section_notices',
+			array(),
+			$section_type,
+			$this->get_qualifying_rulesets( $section_type ),
+			Woo_Checkout_Vis_Fields_Ruleset_Options::load_section( $section_type )
 		);
+		return is_array( $notices ) ? array_values( $notices ) : array();
 	}
 
 	/**
-	 * @param string $section_type Section type.
-	 * @param array  $form_data Form data.
-	 * @param int    $loop_index Rule index.
+	 * One message in the shape the classic checkout and the Checkout block both read.
+	 *
+	 * @since  4.0.0
+	 * @param  string $section_type billing or shipping.
+	 * @param  int    $ruleset_key  The rule set's number.
+	 * @param  string $message_type information, success, warning or error.
+	 * @param  string $message      The message.
 	 * @return array
 	 */
-	private function build_section_data( $section_type, $form_data, $loop_index ) {
-		$section_data = array();
-
-		$section_data[ "{$section_type}_first_name" ][ $section_type . '_first_name_hide' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name" ][ $loop_index ];
-		$section_data[ "{$section_type}_last_name" ][ $section_type . '_last_name_hide' ]   = $form_data[ "{$this->plugin_input_prefix}{$section_type}_last_name" ][ $loop_index ];
-		$section_data[ "{$section_type}_email" ][ $section_type . '_email_hide' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_email_address" ][ $loop_index ];
-		$section_data[ "{$section_type}_phone" ][ $section_type . '_phone_hide' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_phone_number" ][ $loop_index ];
-
-		$section_data[ "{$section_type}_company" ][ $section_type . '_company_hide' ]     = $form_data[ "{$this->plugin_input_prefix}{$section_type}_company" ][ $loop_index ];
-		$section_data[ "{$section_type}_address_1" ][ $section_type . '_address_1_hide' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_address_line_1" ][ $loop_index ];
-		$section_data[ "{$section_type}_address_2" ][ $section_type . '_address_2_hide' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_address_line_2" ][ $loop_index ];
-		$section_data[ "{$section_type}_country" ][ $section_type . '_country_hide' ]     = $form_data[ "{$this->plugin_input_prefix}{$section_type}_country" ][ $loop_index ];
-		$section_data[ "{$section_type}_state" ][ $section_type . '_state_hide' ]         = $form_data[ "{$this->plugin_input_prefix}{$section_type}_state" ][ $loop_index ];
-		$section_data[ "{$section_type}_city" ][ $section_type . '_city_hide' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_city" ][ $loop_index ];
-		$section_data[ "{$section_type}_postcode" ][ $section_type . '_postcode_hide' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_postal_code" ][ $loop_index ];
-
-		if ( $this->is_paid() ) {
-			$section_data[ "{$section_type}_first_name" ][ $section_type . '_first_name_required' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_last_name" ][ $section_type . '_last_name_required' ]   = $form_data[ "{$this->plugin_input_prefix}{$section_type}_last_name_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_email" ][ $section_type . '_email_required' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_email_address_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_phone" ][ $section_type . '_phone_required' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_phone_number_switch" ][ $loop_index ];
-
-			$section_data[ "{$section_type}_company" ][ $section_type . '_company_required' ]     = $form_data[ "{$this->plugin_input_prefix}{$section_type}_company_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_address_1" ][ $section_type . '_address_1_required' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_address_line_1_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_address_2" ][ $section_type . '_address_2_required' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_address_line_2_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_country" ][ $section_type . '_country_required' ]     = $form_data[ "{$this->plugin_input_prefix}{$section_type}_country_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_state" ][ $section_type . '_state_required' ]         = $form_data[ "{$this->plugin_input_prefix}{$section_type}_state_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_city" ][ $section_type . '_city_required' ]           = $form_data[ "{$this->plugin_input_prefix}{$section_type}_city_switch" ][ $loop_index ];
-			$section_data[ "{$section_type}_postcode" ][ $section_type . '_postcode_required' ] = $form_data[ "{$this->plugin_input_prefix}{$section_type}_postal_code_switch" ][ $loop_index ];
-
-			$ruleset_type    = get_option( "{$this->plugin_input_prefix}{$section_type}_ruleset_type" );
-			$ruleset_message = get_option( "{$this->plugin_input_prefix}{$section_type}_ruleset_message" );
-			if ( isset( $ruleset_type[ $loop_index ], $ruleset_message[ $loop_index ] ) ) {
-				$section_data[ "{$section_type}_ruleset_message_data" ] = array(
-					$ruleset_type[ $loop_index ] => $ruleset_message[ $loop_index ],
-				);
-			}
-		}
-
-		return $section_data;
-	}
-
-	/**
-	 * @param string $section_type Section type.
-	 * @param array  $form_data Form data.
-	 * @param int    $loop_index Rule index.
-	 * @return array
-	 */
-	private function build_other_actions( $section_type, $form_data, $loop_index ) {
-		$other = $this->empty_other_actions();
-
-		if ( ! $this->is_paid() ) {
-			return $other;
-		}
-
-		$terms = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_term_conditions" ][ $loop_index ] )
-			? $form_data[ "{$this->plugin_input_prefix}{$section_type}_term_conditions" ][ $loop_index ]
-			: '';
-		$create_account_hide = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_create_account" ][ $loop_index ] )
-			? $form_data[ "{$this->plugin_input_prefix}{$section_type}_create_account" ][ $loop_index ]
-			: '';
-		$create_account_switch = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_create_account_switch" ][ $loop_index ] )
-			? $form_data[ "{$this->plugin_input_prefix}{$section_type}_create_account_switch" ][ $loop_index ]
-			: 'default';
-		$logged_in_switch = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch" ][ $loop_index ] )
-			? $form_data[ "{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch" ][ $loop_index ]
-			: 'default';
-
-		if ( 'yes' === $terms ) {
-			$other['hide_terms'] = true;
-		}
-
-		if ( 'yes' === $create_account_hide ) {
-			$other['create_account_hide'] = true;
-		}
-
-		if ( 'yes' === $create_account_switch ) {
-			$other['create_account_required'] = true;
-			$other['create_account_default']  = true;
-		}
-
-		if ( 'yes' === $logged_in_switch ) {
-			$other['customer_logged_in_required'] = true;
-		}
-
-		return $other;
-	}
-
-	/**
-	 * @param string $section_type Section type.
-	 * @param int    $loop_index Rule index.
-	 * @return array|null
-	 */
-	private function build_notice( $section_type, $loop_index ) {
-		if ( ! $this->is_paid() ) {
-			return null;
-		}
-
-		$ruleset_type    = get_option( "{$this->plugin_input_prefix}{$section_type}_ruleset_type" );
-		$ruleset_message = get_option( "{$this->plugin_input_prefix}{$section_type}_ruleset_message" );
-
-		if ( empty( $ruleset_type[ $loop_index ] ) || empty( $ruleset_message[ $loop_index ] ) ) {
-			return null;
-		}
-
+	public static function format_notice( $section_type, $ruleset_key, $message_type, $message ) {
 		return array(
-			'type'    => $ruleset_type[ $loop_index ],
-			'message' => $ruleset_message[ $loop_index ],
-		);
-	}
-
-	/**
-	 * Get every qualifying ruleset message for a section.
-	 *
-	 * @param string $section_type billing|shipping.
-	 * @return array
-	 */
-	public function get_qualifying_notices_for_section( $section_type ) {
-		return $this->collect_all_qualifying_notices_for_section( $section_type );
-	}
-
-	/**
-	 * Collect every qualifying ruleset message for checkout display.
-	 *
-	 * @return array
-	 */
-	private function collect_all_qualifying_notices() {
-		$notices = array();
-
-		foreach ( array( 'billing', 'shipping' ) as $section_type ) {
-			$notices = array_merge( $notices, $this->collect_all_qualifying_notices_for_section( $section_type ) );
-		}
-
-		return $notices;
-	}
-
-	/**
-	 * Collect qualifying ruleset messages for a single section.
-	 *
-	 * @param string $section_type billing|shipping.
-	 * @return array
-	 */
-	private function collect_all_qualifying_notices_for_section( $section_type ) {
-		$notices = array();
-		$toggle  = get_option( "{$this->plugin_input_prefix}hide_{$section_type}_fields_toggle" );
-
-		if ( 'yes' !== $toggle ) {
-			return $notices;
-		}
-
-		$form_data = $this->load_section_form_data( $section_type );
-		if ( empty( $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name" ] ) ) {
-			return $notices;
-		}
-
-		if ( ! $this->is_paid() ) {
-			$keys = array_keys( $form_data[ "{$this->plugin_input_prefix}{$section_type}_first_name" ] );
-			if ( empty( $keys ) ) {
-				return $notices;
-			}
-
-			$notice = $this->build_notice( $section_type, $keys[0] );
-			if ( ! empty( $notice['message'] ) ) {
-				$notices[] = $this->format_notice_payload( $section_type, $keys[0], $notice );
-			}
-
-			return $notices;
-		}
-
-		$rule_set_priority = $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_set_priority" ];
-		if ( empty( $rule_set_priority ) ) {
-			return $notices;
-		}
-
-		$rule_set_priority = $this->sort_key_by_value_ascending( $rule_set_priority );
-
-		foreach ( $rule_set_priority as $loop_index => $value ) {
-			$break_loop         = false;
-			$rule_toggle        = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_toggle" ][ $loop_index ] )
-				? $form_data[ "{$this->plugin_input_prefix}{$section_type}_rule_toggle" ][ $loop_index ]
-				: 'no';
-			$condition_subfield = isset( $form_data[ "{$this->plugin_input_prefix}{$section_type}_condition_subfield" ][ $loop_index ] )
-				? $form_data[ "{$this->plugin_input_prefix}{$section_type}_condition_subfield" ][ $loop_index ]
-				: '';
-
-			if ( 'yes' === $rule_toggle && '' !== $condition_subfield ) {
-				$break_loop = true;
-			} elseif ( '' === $condition_subfield ) {
-				continue;
-			}
-
-			$condition = $form_data[ "{$this->plugin_input_prefix}{$section_type}_conditions" ][ $loop_index ];
-			$operator  = $form_data[ "{$this->plugin_input_prefix}{$section_type}_operator" ][ $loop_index ];
-
-			$is_condition_true = $this->condition_matches( $condition, $operator, $condition_subfield );
-
-			if ( false === $is_condition_true && true !== $break_loop ) {
-				continue;
-			}
-			if ( false === $is_condition_true && true === $break_loop ) {
-				break;
-			}
-
-			$notice = $this->build_notice( $section_type, $loop_index );
-			if ( ! empty( $notice['message'] ) ) {
-				$notices[] = $this->format_notice_payload( $section_type, $loop_index, $notice );
-			}
-
-			if ( $break_loop ) {
-				break;
-			}
-		}
-
-		return $notices;
-	}
-
-	/**
-	 * @param string $section_type Section type.
-	 * @param int    $loop_index Rule index.
-	 * @param array  $notice Notice data.
-	 * @return array
-	 */
-	private function format_notice_payload( $section_type, $loop_index, $notice ) {
-		return array(
-			'id'           => 'zamartz/ruleset-' . $section_type . '-' . $loop_index,
-			'type'         => $this->map_notice_type( $notice['type'] ),
-			'wc_type'      => $this->map_notice_type_for_wc( $notice['type'] ),
-			'ruleset_type' => $notice['type'],
-			'message'      => $notice['message'],
+			'id'           => 'zamartz/ruleset-' . $section_type . '-' . $ruleset_key,
+			'type'         => self::map_notice_type( $message_type ),
+			'wc_type'      => self::map_notice_type_for_wc( $message_type ),
+			'ruleset_type' => $message_type,
+			'message'      => $message,
 			'section'      => $section_type,
-			'rule'         => $loop_index,
+			'rule'         => $ruleset_key,
 		);
 	}
 
 	/**
-	 * Map admin ruleset notice types to WordPress notice types.
+	 * A message type as the Checkout block's notices name it.
 	 *
-	 * @param string $type Ruleset message type.
+	 * @since  2.0.0
+	 * @param  string $message_type The rule set's message type.
 	 * @return string
 	 */
-	private function map_notice_type( $type ) {
-		switch ( $type ) {
+	public static function map_notice_type( $message_type ) {
+		switch ( $message_type ) {
 			case 'success':
 				return 'success';
 			case 'error':
 				return 'error';
 			case 'warning':
 				return 'warning';
-			case 'information':
 			default:
 				return 'info';
 		}
 	}
 
 	/**
-	 * Map admin ruleset notice types to WooCommerce session notice types.
+	 * A message type as WooCommerce's classic notices name it.
 	 *
-	 * @param string $type Ruleset message type.
+	 * @since  2.0.0
+	 * @param  string $message_type The rule set's message type.
 	 * @return string
 	 */
-	private function map_notice_type_for_wc( $type ) {
-		switch ( $type ) {
+	public static function map_notice_type_for_wc( $message_type ) {
+		switch ( $message_type ) {
 			case 'success':
 				return 'success';
 			case 'error':
 				return 'error';
-			case 'information':
-			case 'warning':
 			default:
 				return 'notice';
 		}
 	}
 
 	/**
-	 * Shipping other-actions override billing, matching classic filter order.
+	 * The checkout-wide rules of both sections together: a rule on in either section is on.
 	 *
-	 * @param array $billing Billing result.
-	 * @param array $shipping Shipping result.
+	 * @since  2.0.0
+	 * @param  array $billing  The billing result.
+	 * @param  array $shipping The shipping result.
 	 * @return array
 	 */
 	private function merge_other_actions( $billing, $shipping ) {
-		$other = $this->empty_other_actions();
-
+		$other = self::empty_other_actions();
 		foreach ( array( $billing, $shipping ) as $section_result ) {
-			if ( empty( $section_result['other'] ) ) {
+			if ( empty( $section_result['other'] ) || ! is_array( $section_result['other'] ) ) {
 				continue;
 			}
-			foreach ( $section_result['other'] as $key => $value ) {
-				if ( $value ) {
-					$other[ $key ] = $value;
+			foreach ( $section_result['other'] as $action_name => $is_on ) {
+				if ( array_key_exists( $action_name, $other ) && true === $is_on ) {
+					$other[ $action_name ] = true;
 				}
 			}
 		}
-
 		return $other;
 	}
 
 	/**
-	 * @param string $section_type Section type.
-	 * @return array
-	 */
-	private function load_section_form_data( $section_type ) {
-		return array(
-			"{$this->plugin_input_prefix}{$section_type}_first_name"              => get_option( "{$this->plugin_input_prefix}{$section_type}_first_name" ),
-			"{$this->plugin_input_prefix}{$section_type}_last_name"               => get_option( "{$this->plugin_input_prefix}{$section_type}_last_name" ),
-			"{$this->plugin_input_prefix}{$section_type}_email_address"           => get_option( "{$this->plugin_input_prefix}{$section_type}_email_address" ),
-			"{$this->plugin_input_prefix}{$section_type}_phone_number"            => get_option( "{$this->plugin_input_prefix}{$section_type}_phone_number" ),
-			"{$this->plugin_input_prefix}{$section_type}_first_name_switch"       => get_option( "{$this->plugin_input_prefix}{$section_type}_first_name_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_last_name_switch"        => get_option( "{$this->plugin_input_prefix}{$section_type}_last_name_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_email_address_switch"    => get_option( "{$this->plugin_input_prefix}{$section_type}_email_address_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_phone_number_switch"     => get_option( "{$this->plugin_input_prefix}{$section_type}_phone_number_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_company"                 => get_option( "{$this->plugin_input_prefix}{$section_type}_company" ),
-			"{$this->plugin_input_prefix}{$section_type}_address_line_1"          => get_option( "{$this->plugin_input_prefix}{$section_type}_address_line_1" ),
-			"{$this->plugin_input_prefix}{$section_type}_address_line_2"          => get_option( "{$this->plugin_input_prefix}{$section_type}_address_line_2" ),
-			"{$this->plugin_input_prefix}{$section_type}_country"                   => get_option( "{$this->plugin_input_prefix}{$section_type}_country" ),
-			"{$this->plugin_input_prefix}{$section_type}_state"                     => get_option( "{$this->plugin_input_prefix}{$section_type}_state" ),
-			"{$this->plugin_input_prefix}{$section_type}_city"                      => get_option( "{$this->plugin_input_prefix}{$section_type}_city" ),
-			"{$this->plugin_input_prefix}{$section_type}_postal_code"             => get_option( "{$this->plugin_input_prefix}{$section_type}_postal_code" ),
-			"{$this->plugin_input_prefix}{$section_type}_company_switch"          => get_option( "{$this->plugin_input_prefix}{$section_type}_company_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_address_line_1_switch"   => get_option( "{$this->plugin_input_prefix}{$section_type}_address_line_1_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_address_line_2_switch"   => get_option( "{$this->plugin_input_prefix}{$section_type}_address_line_2_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_country_switch"          => get_option( "{$this->plugin_input_prefix}{$section_type}_country_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_state_switch"              => get_option( "{$this->plugin_input_prefix}{$section_type}_state_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_city_switch"               => get_option( "{$this->plugin_input_prefix}{$section_type}_city_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_postal_code_switch"      => get_option( "{$this->plugin_input_prefix}{$section_type}_postal_code_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_disable_section"         => get_option( "{$this->plugin_input_prefix}{$section_type}_disable_section" ),
-			"{$this->plugin_input_prefix}{$section_type}_term_conditions"         => get_option( "{$this->plugin_input_prefix}{$section_type}_term_conditions" ),
-			"{$this->plugin_input_prefix}{$section_type}_create_account"          => get_option( "{$this->plugin_input_prefix}{$section_type}_create_account" ),
-			"{$this->plugin_input_prefix}{$section_type}_create_account_switch"   => get_option( "{$this->plugin_input_prefix}{$section_type}_create_account_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch" => get_option( "{$this->plugin_input_prefix}{$section_type}_customer_logged_in_switch" ),
-			"{$this->plugin_input_prefix}{$section_type}_conditions"              => get_option( "{$this->plugin_input_prefix}{$section_type}_conditions" ),
-			"{$this->plugin_input_prefix}{$section_type}_operator"                  => get_option( "{$this->plugin_input_prefix}{$section_type}_operator" ),
-			"{$this->plugin_input_prefix}{$section_type}_condition_subfield"      => get_option( "{$this->plugin_input_prefix}{$section_type}_condition_subfield" ),
-			"{$this->plugin_input_prefix}{$section_type}_rule_set_priority"       => get_option( "{$this->plugin_input_prefix}{$section_type}_rule_set_priority" ),
-			"{$this->plugin_input_prefix}{$section_type}_rule_toggle"               => get_option( "{$this->plugin_input_prefix}{$section_type}_rule_toggle" ),
-		);
-	}
-
-	/**
+	 * Whether a condition holds for the current cart.
+	 *
+	 * The free plugin checks the order total. Any other condition is asked of
+	 * the filter woo_checkout_vis_fields_condition_matches; with no answer, it
+	 * does not match.
+	 *
+	 * @since  2.0.0
+	 * @param  string $condition The condition, such as order_total.
+	 * @param  string $operator  The operator, such as greater_than.
+	 * @param  mixed  $value     The value the rule set compares with.
 	 * @return bool
 	 */
-	public function is_paid() {
-		$api_license_key  = get_option( "{$this->plugin_input_prefix}api_license_key" );
-		$api_get_response = get_option( "{$this->plugin_input_prefix}api_get_response" );
-		return ! empty( $api_license_key ) && ! empty( $api_get_response ) && isset( $api_get_response->activated ) && true === $api_get_response->activated;
-	}
-
-	/**
-	 * @param string $condition Condition key.
-	 * @param string $operator Operator key.
-	 * @param mixed  $condition_subfield Subfield value.
-	 * @return bool
-	 */
-	public function condition_matches( $condition, $operator, $condition_subfield ) {
-		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+	public function condition_matches( $condition, $operator, $value ) {
+		if ( ! function_exists( 'WC' ) || ! WC() || ! WC()->cart ) {
 			return false;
 		}
-
 		$cart = WC()->cart;
 
-		switch ( $condition ) {
-			case 'order_total':
-				$amount = (float) $cart->get_total( 'edit' );
-				return $this->compare_amount( $amount, $operator, $condition_subfield );
-			case 'order_subtotal':
-				$amount = (float) $cart->get_cart_contents_total();
-				return $this->compare_amount( $amount, $operator, $condition_subfield );
-			case 'shipping_amount':
-				$amount = (float) $cart->get_shipping_total();
-				return $this->compare_amount( $amount, $operator, $condition_subfield );
-			case 'tax_amount':
-				$amount = (float) $cart->get_total_tax();
-				return $this->compare_amount( $amount, $operator, $condition_subfield );
-			default:
-				if ( empty( $cart->get_cart() ) ) {
-					return false;
-				}
-				return $this->compare_list_condition( $condition, $operator, $condition_subfield );
+		if ( 'order_total' === $condition ) {
+			return self::compare_amount( (float) $cart->get_total( 'edit' ), $operator, $value );
 		}
+
+		return true === apply_filters( 'woo_checkout_vis_fields_condition_matches', null, $condition, $operator, $value, $cart );
 	}
 
 	/**
-	 * @param float  $amount Amount.
-	 * @param string $operator Operator.
-	 * @param mixed  $condition_subfield Subfield.
+	 * Compare an amount from the cart with the amount a rule set stores.
+	 *
+	 * "Equal to" allows for rounding to the cent.
+	 *
+	 * @since  2.0.0
+	 * @param  float  $amount   The cart's amount.
+	 * @param  string $operator less_than, greater_than, less_than_equal, greater_than_equal or equal.
+	 * @param  mixed  $value    The stored amount (see read_amount()).
 	 * @return bool
 	 */
-	private function compare_amount( $amount, $operator, $condition_subfield ) {
-		$target = floatval( preg_replace( '#[^\d.]#', '', (string) $condition_subfield ) );
+	public static function compare_amount( $amount, $operator, $value ) {
+		$target = self::read_amount( $value );
+		$amount = (float) $amount;
 
 		switch ( $operator ) {
 			case 'less_than':
@@ -696,140 +537,59 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 			case 'greater_than':
 				return $amount > $target;
 			case 'less_than_equal':
-				return $amount <= $target;
+				return $amount <= $target || abs( $amount - $target ) < 0.005;
 			case 'greater_than_equal':
-				return $amount >= $target;
+				return $amount >= $target || abs( $amount - $target ) < 0.005;
 			case 'equal':
-				return $amount === $target;
+				return abs( $amount - $target ) < 0.005;
 			default:
 				return false;
 		}
 	}
 
 	/**
-	 * @param string $condition Condition key.
-	 * @param string $operator Operator key.
-	 * @param mixed  $condition_subfield Subfield values.
-	 * @return bool
+	 * Read a stored amount as a number.
+	 *
+	 * Currency signs, spaces and other characters are dropped (a minus sign
+	 * too, as before: amounts are never negative). A comma is read as the
+	 * decimal mark when it is ("19,99" is 19.99, "1.234,50" is 1234.50) and
+	 * as a thousands separator when it groups three digits ("1,000" and
+	 * "$1,000.50"). Version 2.0.0 dropped every comma, reading "19,99" as 1999.
+	 *
+	 * @since  4.0.0
+	 * @param  mixed $value The stored amount.
+	 * @return float
 	 */
-	private function compare_list_condition( $condition, $operator, $condition_subfield ) {
-		$values_in_context = $this->get_list_values_for_condition( $condition );
-		$targets           = (array) $condition_subfield;
-
-		if ( 'coupon_applied' === $condition ) {
-			$targets           = array_map( array( $this, 'normalize_coupon_token' ), array_map( 'strval', $targets ) );
-			$values_in_context = array_map( 'strtolower', $values_in_context );
-		} else {
-			$targets           = array_map( 'strval', $targets );
-			$values_in_context = array_map( 'strval', $values_in_context );
+	public static function read_amount( $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return 0.0;
 		}
+		$text       = (string) preg_replace( '/[^\d.,]/', '', (string) $value );
+		$last_comma = strrpos( $text, ',' );
+		$last_dot   = strrpos( $text, '.' );
 
-		foreach ( $targets as $target ) {
-			if ( ( 'contains' === $operator || 'is' === $operator ) && in_array( $target, $values_in_context, true ) ) {
-				return true;
+		if ( false !== $last_comma && false !== $last_dot ) {
+			if ( $last_comma > $last_dot ) {
+				// 1.234,50: dots group thousands, the comma is the decimal mark.
+				$text = str_replace( ',', '.', str_replace( '.', '', $text ) );
+			} else {
+				// 1,234.50: commas group thousands.
+				$text = str_replace( ',', '', $text );
 			}
-			if ( ( 'not_contain' === $operator || 'is_not' === $operator ) && in_array( $target, $values_in_context, true ) ) {
-				return false;
+		} elseif ( false !== $last_comma ) {
+			if ( preg_match( '/^\d{1,3}(,\d{3})+$/', $text ) ) {
+				$text = str_replace( ',', '', $text );
+			} else {
+				$text = str_replace( ',', '', substr_replace( $text, '.', $last_comma, 1 ) );
 			}
-		}
-
-		if ( 'contains' === $operator || 'is' === $operator ) {
-			return false;
-		}
-
-		return true;
-	}
-
-	/**
-	 * @param string $token Coupon code or post ID.
-	 * @return string
-	 */
-	private function normalize_coupon_token( $token ) {
-		if ( is_numeric( $token ) ) {
-			$coupon = get_post( (int) $token );
-			if ( $coupon && 'shop_coupon' === $coupon->post_type ) {
-				return strtolower( $coupon->post_title );
+		} elseif ( substr_count( $text, '.' ) > 1 ) {
+			if ( preg_match( '/^\d{1,3}(\.\d{3})+$/', $text ) ) {
+				$text = str_replace( '.', '', $text );
+			} else {
+				$last_dot = strrpos( $text, '.' );
+				$text     = str_replace( '.', '', substr( $text, 0, $last_dot ) ) . substr( $text, $last_dot );
 			}
 		}
-
-		return strtolower( (string) $token );
-	}
-
-	/**
-	 * @param string $condition_type Condition type.
-	 * @return array
-	 */
-	private function get_list_values_for_condition( $condition_type ) {
-		$cart      = WC()->cart;
-		$cart_data = $cart->get_cart();
-		$values    = array();
-
-		switch ( $condition_type ) {
-			case 'product_in_cart':
-				foreach ( $cart_data as $cart_item ) {
-					$product_id = (string) $cart_item['product_id'];
-					if ( ! in_array( $product_id, $values, true ) ) {
-						$values[] = $product_id;
-					}
-				}
-				break;
-			case 'product_variations':
-				foreach ( $cart_data as $cart_item ) {
-					$variation_id = (string) $cart_item['variation_id'];
-					if ( '0' !== $variation_id && ! in_array( $variation_id, $values, true ) ) {
-						$values[] = $variation_id;
-					}
-				}
-				break;
-			case 'product_categories':
-				foreach ( $cart_data as $cart_item ) {
-					$product_id            = $cart_item['product_id'];
-					$product_category_list = get_the_terms( $product_id, 'product_cat' );
-					if ( empty( $product_category_list ) || is_wp_error( $product_category_list ) ) {
-						continue;
-					}
-					foreach ( $product_category_list as $category ) {
-						$term_id = (string) $category->term_id;
-						if ( ! in_array( $term_id, $values, true ) ) {
-							$values[] = $term_id;
-						}
-					}
-				}
-				break;
-			case 'coupon_applied':
-				foreach ( $cart->get_applied_coupons() as $coupon_code ) {
-					$values[] = strtolower( $coupon_code );
-				}
-				break;
-			case 'customer_roles':
-				if ( is_user_logged_in() ) {
-					$user    = wp_get_current_user();
-					$values  = array_map( 'strval', (array) $user->roles );
-				}
-				break;
-		}
-
-		return $values;
-	}
-
-	/**
-	 * @param array $to_sort Sortable array.
-	 * @return array
-	 */
-	private function sort_key_by_value_ascending( $to_sort ) {
-		if ( empty( $to_sort ) ) {
-			return $to_sort;
-		}
-
-		$empty_value_array = array();
-		asort( $to_sort );
-		foreach ( $to_sort as $key => $value ) {
-			if ( empty( $value ) && '0' !== $value ) {
-				$empty_value_array[ $key ] = $value;
-				unset( $to_sort[ $key ] );
-			}
-		}
-
-		return $to_sort + $empty_value_array;
+		return (float) $text;
 	}
 }

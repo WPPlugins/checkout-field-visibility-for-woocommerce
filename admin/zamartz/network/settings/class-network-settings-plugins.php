@@ -17,7 +17,7 @@ class Zamartz_Network_Settings_Plugins
 	 *
 	 * @since    1.0.0
 	 */
-	public function init()
+	public function init($current_section = '')
 	{
 	}
 

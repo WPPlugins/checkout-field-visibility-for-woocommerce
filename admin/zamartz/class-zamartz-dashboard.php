@@ -38,7 +38,7 @@ class Zamartz_Dashboard
 	{
 		$is_remove_ads = apply_filters('zamartz_is_remove_ads', false);
 		$this->is_remove_ads = $is_remove_ads;
-		$addon_settings_array = apply_filters('zamartz_dashboard_accordion_settings', array());
+		$addon_settings_array = (array) apply_filters('zamartz_dashboard_accordion_settings', array());
 		$addon_page_content = apply_filters('zamartz_dashboard_accordion_information', array());
 
 		$page_structure = array();
@@ -46,22 +46,47 @@ class Zamartz_Dashboard
 			'row_data' => array(),
 		);
 
+		//"My Plugins": full Zamartz plugins, listed above the add-ons (since 2.2.2)
+		$plugin_content = '';
+		$plugin_settings_array = apply_filters('zamartz_dashboard_plugin_settings', array());
+		if (!empty($plugin_settings_array)) {
+			$plugin_table_section_array = array(
+				'row_data' => array_values($plugin_settings_array),
+				'row_footer' => array(
+					'is_link' => array(
+						'link' => admin_url('admin.php?page=zamartz-settings&tab=plugins'),
+						'title' => __("Manage Plugins", "checkout-field-visibility-for-woocommerce"),
+						'alt' => __("Click to see all My Plugins settings", "checkout-field-visibility-for-woocommerce")
+					)
+				),
+			);
+			ob_start();
+			$this->generate_accordion_html(
+				array(
+					'type' => '',
+					'accordion_class' => '',
+					'title' => __("My Plugins", "checkout-field-visibility-for-woocommerce")
+				),
+				$plugin_table_section_array
+			);
+			$plugin_content = ob_get_clean();
+		}
 
 		if (!empty($addon_settings_array)) {
 			$accordion_settings = array(
 				'type' => '',
 				'accordion_class' => '',
-				'title' => __("My AddOns", "wp-zamartz-admin")
+				'title' => __("My Paid Add-Ons", "checkout-field-visibility-for-woocommerce")
 			);
 			foreach ($addon_settings_array as $addon_settings) {
 				$table_section_array['row_data'][] = $addon_settings;
 			}
-			$addon_settings_link = admin_url() . 'admin.php?page=zamartz-settings&tab=addons&section=' . $this->get_plugin_section_slug();
+			$addon_settings_link = admin_url('admin.php?page=zamartz-settings&tab=addons');
 			$table_section_array['row_footer'] = array(
 				'is_link' => array(
 					'link' => $addon_settings_link,
-					'title' => __("Manage Add-ons", "wp-zamartz-admin"),
-					'alt' => __("Click to see all My AddOns settings", "wp-zamartz-admin")
+					'title' => __("Manage Paid Add-Ons", "checkout-field-visibility-for-woocommerce"),
+					'alt' => __("Click to see all My Paid Add-Ons settings", "checkout-field-visibility-for-woocommerce")
 				)
 			);
 			ob_start();
@@ -70,7 +95,13 @@ class Zamartz_Dashboard
 			$page_structure[] = array(
 				'desktop_span' => '50',
 				'mobile_span' => '100',
-				'content' => $addon_content
+				'content' => $plugin_content . $addon_content
+			);
+		} elseif ($plugin_content !== '') {
+			$page_structure[] = array(
+				'desktop_span' => '50',
+				'mobile_span' => '100',
+				'content' => $plugin_content
 			);
 		}
 

@@ -44,25 +44,69 @@
     }
 }
 
+/*
+ * The columns sit in one flex row (since 2.4.0). Each column is as tall as
+ * the tallest beside it, which is what lets the right rail stay in view
+ * with position: sticky. Below 1100px every column takes the full width,
+ * so the rail drops under the settings.
+ */
+.zamartz-wrapper .zamartz-columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    width: 100%;
+}
+
+.zamartz-wrapper .zamartz-columns > [class*="zamartz-col-"] {
+    float: none;
+    display: block;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.zamartz-wrapper .zamartz-columns > .zamartz-col-25 {
+    flex: 0 0 25%;
+    width: 25%;
+}
+
+.zamartz-wrapper .zamartz-columns > .zamartz-col-50 {
+    flex: 0 0 50%;
+    width: 50%;
+}
+
+.zamartz-wrapper .zamartz-columns > .zamartz-col-75 {
+    flex: 0 0 75%;
+    width: 75%;
+}
+
+@media (max-width: 1099px) {
+    .zamartz-wrapper .zamartz-columns > .zamartz-col-mobile-100 {
+        flex-basis: 100%;
+        width: 100%;
+    }
+}
+
 .zamartz-wrapper .zamartz-notice-box {
     margin: 15px 0;
 }
 
+/* The notice's kind shows as a tinted box with a matching border, not a thick stripe down one side. */
 .zamartz-wrapper .zamartz-notice {
     background: #fff;
     border: 1px solid #ccd0d4;
-    border-left-width: 4px;
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+    border-radius: 4px;
     margin: 5px 15px 2px;
-    padding: 1px 12px;
+    padding: 4px 14px;
 }
 
 .zamartz-wrapper .zamartz-notice.notice-warning {
-    border-left-color: #ffb900;
+    background: #fcf9e8;
+    border-color: #dba617;
 }
 
 .zamartz-wrapper .zamartz-notice.notice-info {
-    border-left-color: #00a0d2;
+    background: #f0f6fc;
+    border-color: #72aee6;
 }
 
 .zamartz-wrapper .zamartz-notice p {
@@ -81,6 +125,48 @@
     line-height: 0.85;
     color: #0878b0;
     vertical-align: middle;
+}
+
+/* The close button sits in the title row, in normal flow beside the title (not laid over the box). */
+.zamartz-wrapper .zamartz-notice-header {
+    align-items: flex-start;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+.zamartz-wrapper .zamartz-notice-header > p {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.zamartz-wrapper .zamartz-dismiss-box {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #50575e;
+    cursor: pointer;
+    flex: 0 0 auto;
+    line-height: 1;
+    margin: 2px 0 0;
+    padding: 2px;
+}
+
+.zamartz-wrapper .zamartz-dismiss-box:hover {
+    color: #1d2327;
+}
+
+.zamartz-wrapper .zamartz-dismiss-box:focus,
+.zamartz-wrapper .zamartz-dismiss-box:focus-visible {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+    color: #1d2327;
+    outline: 2px solid transparent;
+}
+
+.zamartz-wrapper .zamartz-dismiss-box:disabled {
+    cursor: default;
+    opacity: 0.5;
 }
 
 .zamartz-wrapper .zamartz-notice-subcontent {
@@ -228,28 +314,6 @@
 @media screen and (max-width: 782px) {
     .zamartz-simple-table-wrapper {
         padding-right: 10px;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar .zamartz-form-section,
-    .zamartz-wrapper .zamartz-accordion-sidebar .form-table {
-        margin: 0;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar .zamartz-panel-header {
-        display: none;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar .publishing-settings {
-        line-height: 3;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar tr {
-        display: none;
-    }
-    .zamartz-wrapper .zamartz-accordion-sidebar tr:last-of-type {
-        display: table-row;
     }
 }
 
@@ -878,25 +942,120 @@
 }
 
 
-/* Side sticky */
-
-.zamartz-accordion-sidebar .zamartz-form-section {
-    position: relative;
-    top: 0;
-    margin-right: 0;
+/*
+ * The right rail (since 2.4.0).
+ *
+ * It stays in view with position: sticky inside its column, which the flex
+ * row makes as tall as the settings beside it. It stops below the admin bar
+ * (WordPress sets --wp-admin--admin-bar--height), or at --zamartz-rail-top
+ * when the screen sets it (older plugins pass 88px on WooCommerce screens,
+ * below WooCommerce's own header). Its rules use its own class names, and
+ * reset the WordPress post-editor and WooCommerce rules that also match
+ * #publishing-action, .spinner and .form-table. Below 1100px it is a plain
+ * box under the settings.
+ */
+.zamartz-wrapper .zamartz-rail {
+    position: -webkit-sticky;
+    position: sticky;
+    top: var(--zamartz-rail-top, calc(var(--wp-admin--admin-bar--height, 32px) + 16px));
+    z-index: 2;
 }
 
-@media screen and (max-width: 1100px) {
-    .zamartz-accordion-sidebar .zamartz-form-section {
-        margin-right: 15px;
+.zamartz-wrapper .zamartz-rail .zamartz-rail-panel {
+    margin: 15px 0 15px 0;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-table td {
+    display: table-cell;
+    width: auto;
+    padding: 10px 12px;
+    vertical-align: top;
+    border-bottom: 1px solid #f0f0f1;
+    overflow-wrap: anywhere;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-table td:first-child {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-table td:last-child {
+    text-align: right;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin: 0;
+    padding: 10px 12px;
+    background: #f6f7f7;
+    border-top: 1px solid #dcdcde;
+    clear: both;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-link,
+.zamartz-wrapper .zamartz-rail #publishing-action.zamartz-rail-actions {
+    float: none;
+    margin: 0;
+    line-height: normal;
+    text-align: left;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.zamartz-wrapper .zamartz-rail #publishing-action.zamartz-rail-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+}
+
+/* A hidden spinner takes no room, so the button never wraps under the link. */
+.zamartz-wrapper .zamartz-rail .zamartz-rail-spinner {
+    display: none;
+    float: none;
+    margin: 0;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-spinner.is-active {
+    display: inline-block;
+    visibility: visible;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-rail-save {
+    margin: 0;
+}
+
+@media screen and (min-width: 1100px) {
+    .zamartz-wrapper .zamartz-rail {
+        max-height: calc(100vh - var(--zamartz-rail-top, calc(var(--wp-admin--admin-bar--height, 32px) + 16px)) - 16px);
+        overflow-y: auto;
     }
 }
 
-.zamartz-accordion-sidebar .zamartz-form-section.affix {
-    position: fixed;
-    top: 85px;
-    *transition: all 0.3s ease;
-    margin-right: 15px;
+@media screen and (max-width: 1099px) {
+    .zamartz-wrapper .zamartz-rail {
+        position: static;
+    }
+
+    .zamartz-wrapper .zamartz-rail .zamartz-rail-panel {
+        margin-right: 15px;
+    }
 }
 
 
@@ -1061,6 +1220,14 @@
     font-weight: bold;
 }
 
+/* The close control is a button since 2.4.0, so it can be reached with the keyboard. */
+.zamartz-modal-header button.zamartz-modal-close {
+    background: none;
+    border: 0;
+    padding: 0 4px;
+    line-height: 1;
+}
+
 .zamartz-modal-close:hover,
 .zamartz-modal-close:focus {
     color: #000;
@@ -1120,25 +1287,288 @@
 
 /** Zamartz Tracker Notice **/
 
-.zamartz-admin-tracker-notice {
-    padding: 12px !important;
+/*
+ * Text, the two buttons, then the dismiss control, in one flex row that
+ * wraps. Nothing is positioned on top of anything else. The notice's kind
+ * shows as a tinted box with a thin border all round, not a side stripe.
+ */
+.notice.zamartz-admin-tracker-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    box-sizing: border-box;
+    padding: 12px 14px !important;
+    background: #fcf9e8;
+    border: 1px solid #dba617;
+    border-radius: 4px;
     position: relative;
 }
 
-.zamartz-admin-tracker-notice-buttons {
-    position: absolute;
-    top: 5px;
-    right: 12px;
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-text {
+    flex: 1 1 24em;
+    min-width: 0;
 }
 
-@media screen and (max-width: 1350px) {
-    .zamartz-admin-tracker-notice-buttons {
-        position: relative;
-        top: unset;
-        right: unset;
-        margin-top: 10px;
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-buttons .button {
+    margin: 0;
+}
+
+/* WordPress draws .notice-dismiss over the top right corner; here it is an ordinary item at the end of the row. */
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-dismiss {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 4px;
+    color: #50575e;
+}
+
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-dismiss:before {
+    display: block;
+    margin: 8px;
+}
+
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-dismiss:hover {
+    color: #135e96;
+}
+
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-dismiss:focus,
+.zamartz-admin-tracker-notice .zamartz-admin-tracker-notice-dismiss:focus-visible {
+    color: #135e96;
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+
+/*** Notices: a tinted box with a thin border all round, never a side stripe ***/
+
+.zamartz-wrapper .notice,
+.zamartz-wrapper #zamartz-message.updated,
+.zamartz-wrapper #zamartz-message.error {
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 4px;
+}
+
+.zamartz-wrapper #zamartz-message.updated {
+    background: #edfaef;
+    border-color: #00a32a;
+}
+
+.zamartz-wrapper #zamartz-message.error {
+    background: #fcf0f1;
+    border-color: #d63638;
+}
+
+.zamartz-wrapper .notice.notice-info {
+    background: #f0f6fc;
+    border-color: #72aee6;
+}
+
+
+/*** Narrow screens: label and help icon on one line, the field full width under them ***/
+
+@media screen and (max-width: 782px) {
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 12px 10px;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > th {
+        display: block;
+        flex: 0 1 auto;
+        width: auto;
+        min-width: 0;
+        padding: 0;
+    }
+
+    /* The cell stops being a box: its help icon joins the label's line and its field drops under both. */
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell {
+        display: contents;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell::after {
+        content: "";
+        order: 1;
+        flex: 0 0 100%;
+        height: 0;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > * {
+        order: 2;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > .zamartz-help-tip {
+        order: 1;
+        flex: 0 0 auto;
+        margin: 0 0 0 4px;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > .zamartz-help-tip::after {
+        padding: 0;
+        font-size: 22px;
+        opacity: 0.8;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > input[type="text"],
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > input[type="password"],
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > select,
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > textarea {
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto !important;
+        max-width: 100%;
+        margin-top: 8px;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > textarea,
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > input[type="text"],
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > select {
+        flex-basis: 100%;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > .switch,
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > input[type="number"] {
+        flex: 0 0 auto;
+        margin-top: 8px;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > label:not(.switch) {
+        /* Never the switch: its slider is positioned against it. */
+        position: static;
+        top: 0;
+    }
+
+    /* The right rail is as wide as the settings boxes above it (those have no side margin on a phone). */
+    .zamartz-wrapper .zamartz-rail .zamartz-rail-panel {
+        margin: 5px 0;
     }
 }
 
 
-/** Zamartz Tracker Notice End**/
+/*** Field states (2.4.1): disabled and locked fields, the note under a field, a row of buttons ***/
+
+.zamartz-wrapper .zamartz-field-note {
+    margin: 6px 0 0;
+}
+
+.zamartz-wrapper .zamartz-field-note .dashicons-lock {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    vertical-align: text-bottom;
+}
+
+/* A disabled switch: greyed, with the usual pointer, and no change on click. */
+.zamartz-wrapper .switch input[type="checkbox"]:disabled + .slider {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.zamartz-wrapper .zamartz-field-row-disabled select:disabled,
+.zamartz-wrapper .zamartz-field-row-disabled input:disabled,
+.zamartz-wrapper .zamartz-field-row-disabled textarea:disabled {
+    cursor: not-allowed;
+}
+
+.zamartz-wrapper .zamartz-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.zamartz-wrapper .zamartz-button-row .zamartz-message {
+    padding-left: 0;
+}
+
+.zamartz-wrapper .zamartz-button-row a.button.disabled {
+    cursor: not-allowed;
+}
+
+
+/*** 2.4.2: password rows with a note, the Status & Debug answer ***/
+
+/* The password and its show button stay on one line; the note always starts on its own line under them. */
+.zamartz-wrapper .zamartz-password-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+.zamartz-wrapper .zamartz-password-control input[type="password"],
+.zamartz-wrapper .zamartz-password-control input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.zamartz-wrapper .zamartz-password-control .zamartz-dashicon-button {
+    flex: 0 0 auto;
+    position: static;
+    padding-top: 0;
+}
+
+.zamartz-wrapper tr.zamartz-field-row-has-note .zamartz-field-note {
+    display: block;
+    clear: both;
+}
+
+@media screen and (max-width: 782px) {
+    .zamartz-wrapper tr.zamartz-field-row-password .zamartz-password-control {
+        display: flex;
+        width: 100%;
+    }
+
+    .zamartz-wrapper .zamartz-form-table .zamartz-password-control input[type="password"],
+    .zamartz-wrapper .zamartz-form-table .zamartz-password-control input[type="text"] {
+        width: auto !important;
+        display: block !important;
+    }
+
+    /* In a row with a help icon the cell's children are laid out in the row's flex line: password full width, note under it. */
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > .zamartz-password-control {
+        flex: 1 1 100%;
+        margin-top: 8px;
+    }
+
+    .zamartz-wrapper .zamartz-form-section tr.zamartz-field-row-has-help > td.zamartz-field-cell > .zamartz-field-note {
+        flex: 0 0 100%;
+        order: 3;
+    }
+}
+
+/* The Status & Debug answer, beside the link in the right rail. */
+.zamartz-wrapper .zamartz-rail .zamartz-status-debug-answer {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.zamartz-wrapper .zamartz-rail .zamartz-status-debug-answer:empty {
+    display: none;
+}
+
+.zamartz-wrapper .zamartz-status-debug-answer:focus {
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
+}
+
+.zamartz-wrapper .zamartz-status-debug-answer.error {
+    color: #b32d2e;
+}

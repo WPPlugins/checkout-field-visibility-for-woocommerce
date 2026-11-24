@@ -26,7 +26,7 @@ class Zamartz_Settings_General
 	 *
 	 * @since    1.0.0
 	 */
-	public function init()
+	public function init($current_section = '')
 	{
 		//Get page data
 		$this->page_settings['information'] = $this->get_general_information();
@@ -41,8 +41,8 @@ class Zamartz_Settings_General
     public function get_general_information()
     {
         $information['wp_zamartz_admin'] = array(
-            'title' => __("ZAMARTZ General Settings", "wp-zamartz-admin"),
-            'description' => __("This section covers general settings for ZAMARTZ settings that are more global in nature.", "wp-zamartz-admin"),
+            'title' => __("ZAMARTZ General Settings", "checkout-field-visibility-for-woocommerce"),
+            'description' => __("This section covers general settings for ZAMARTZ settings that are more global in nature.", "checkout-field-visibility-for-woocommerce"),
             'input_prefix' => 'wp_zamartz_admin'
         );
         return $information;
@@ -87,13 +87,14 @@ class Zamartz_Settings_General
             'form_section_data' => array(
                 'linked_class' => 'zamartz-general-settings'
             ),
-            'title' => __("Functionality", "wp-zamartz-admin")
+            'title' => __("Functionality", "checkout-field-visibility-for-woocommerce")
 		);
 		$event_tracker = get_option('wp_zamartz_admin_event_tracker');
 		//Define table data
         $table_section_array = array(
             array(
-                'title' =>  __("Send Anonymous Activate, Deactivate, Uninstall Event Track", "wp-zamartz-admin"),
+                'title' =>  __("Send Anonymous Activate, Deactivate, Uninstall Event Track", "checkout-field-visibility-for-woocommerce"),
+                'tooltip_desc' => __("When on, ZAMARTZ plugins send zamartz.com an anonymous event when they are activated, deactivated or uninstalled, and the ZAMARTZ dashboard loads news and offers from zamartz.com. When off, nothing is sent and nothing is loaded from zamartz.com.", "checkout-field-visibility-for-woocommerce"),
                 'type' => 'toggle_switch',
                 'option_settings' => array(
                     'name' => "wp_zamartz_admin_event_tracker",
@@ -129,7 +130,7 @@ class Zamartz_Settings_General
             'form_section_data' => array(
                 'toggle' => 'affix'
             ),
-            'title' => __('ZAMARTZ Settings', "wp-zamartz-admin")
+            'title' => __('ZAMARTZ Settings', "checkout-field-visibility-for-woocommerce")
         );
 
         //Define data to display inside the accordion
@@ -142,10 +143,10 @@ class Zamartz_Settings_General
                         'type' => 'submit',
                         'action' => 'wp_zamartz_admin_general_form_data_ajax',
                         'class' => 'button button-primary button-large',
-                        'value' => __("Save changes", "wp-zamartz-admin"),
+                        'value' => __("Save changes", "checkout-field-visibility-for-woocommerce"),
                     )
                 ),
-                'nonce' => wp_nonce_field('zamartz-settings', 'zamartz_settings_nonce')
+                'nonce' => wp_nonce_field('zamartz-settings', 'zamartz_settings_nonce', true, false)
             );
 
         //Define page structure

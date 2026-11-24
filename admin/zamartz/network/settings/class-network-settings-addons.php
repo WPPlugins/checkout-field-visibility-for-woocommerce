@@ -26,7 +26,7 @@ class Zamartz_Network_Settings_Addons
 	 *
 	 * @since    1.0.0
 	 */
-	public function init()
+	public function init($current_section = '')
 	{
 		//Get page settings
 		$this->page_settings['settings'] = $this->get_addon_settings();

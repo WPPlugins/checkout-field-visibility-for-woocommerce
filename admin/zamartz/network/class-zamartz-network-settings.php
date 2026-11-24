@@ -25,9 +25,29 @@ class Zamartz_Network_Settings
 	 * Stores the path information to zamartz settings folder
 	 * 
 	 * @since    1.0.0
-	 * @var      string    $zamartz_settings_path    Path to Plugin > admin > zamartz > settings.
+	 * @var      string    $zamartz_settings_path    Path to Plugin > admin > zamartz > network > settings.
 	 */
-	private $zamartz_network_settings_path;
+	private $zamartz_settings_path;
+
+	/**
+	 * The network tabs: Plugins | Paid Add-Ons. Extensions was merged into Plugins in 2.4.0.
+	 *
+	 * @since    2.4.0
+	 * @return   array
+	 */
+	public function get_tab_list()
+	{
+		return array(
+			array(
+				'title' => __('Plugins', 'checkout-field-visibility-for-woocommerce'),
+				'slug' => 'plugins'
+			),
+			array(
+				'title' => __('Paid Add-Ons', 'checkout-field-visibility-for-woocommerce'),
+				'slug' => 'addons'
+			),
+		);
+	}
 
 	/**
 	 * Initialize the class and set its properties.
@@ -36,40 +56,14 @@ class Zamartz_Network_Settings
 	 */
 	public function init()
 	{
+		$this->zamartz_settings_path = dirname(__FILE__) . '/settings';
 
-		$base_plugin_path = plugin_dir_path(dirname(__FILE__));
-		$this->zamartz_settings_path = $base_plugin_path . 'network/settings';
-
-		$tab_list = array(
-			array(
-				'title' => 'Extensions',
-				'slug' => 'extensions'
-			),
-			array(
-				'title' => 'Plugins',
-				'slug' => 'plugins'
-			),
-			array(
-				'title' => 'Add-ons',
-				'slug' => 'addons'
-			),
-		);
-
-		// Get allowed tab slugs from the tab_list
-		$allowed_tabs = array_map(function($item) {
-			return $item['slug'];
-		}, $tab_list);
-
-		$current_tab = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_STRING);
-		// Validate tab against allowed values
-		if (empty($current_tab) || !in_array($current_tab, $allowed_tabs, true)) {
-			$current_tab = 'extensions';
+		if (!class_exists('Zamartz_Settings')) {
+			require_once dirname(__DIR__) . '/class-zamartz-settings.php';
 		}
-
-		$current_section = filter_input(INPUT_GET, 'section', FILTER_SANITIZE_STRING);
-		if (empty($current_section)) {
-			$current_section = '';
-		}
+		$tab_list = $this->get_tab_list();
+		$current_tab = Zamartz_Settings::resolve_tab(get_zamartz_requested_value('tab'), $tab_list, 'plugins');
+		$current_section = get_zamartz_requested_value('section');
 
 		//Get settings of the current accessed page
 		$page_settings = $this->get_page_content($current_tab, $current_section);
@@ -87,39 +81,19 @@ class Zamartz_Network_Settings
 	 */
 	public function get_page_content($current_tab, $current_section)
 	{
-		// Define allowed tabs
-		$allowed_tabs = array('extensions', 'plugins', 'addons');
-		
-		// Additional validation to prevent path traversal
-		if (!in_array($current_tab, $allowed_tabs, true)) {
-			$current_tab = 'extensions'; // Default to extensions if invalid
+		if (empty($this->zamartz_settings_path)) {
+			$this->zamartz_settings_path = dirname(__FILE__) . '/settings';
 		}
-		
-		// Ensure the file exists before requiring it
-		$file_path = $this->zamartz_settings_path . "/class-network-settings-{$current_tab}.php";
-		if (!file_exists($file_path)) {
-			// Fallback to extensions if file doesn't exist
-			$current_tab = 'extensions';
-			$file_path = $this->zamartz_settings_path . "/class-network-settings-extensions.php";
+		if (!class_exists('Zamartz_Settings')) {
+			require_once dirname(__DIR__) . '/class-zamartz-settings.php';
 		}
-		
-		//Add respective class file
-		require_once $file_path;
-		
-		//Dynamically define class name
+		$current_tab = Zamartz_Settings::resolve_tab($current_tab, $this->get_tab_list(), 'plugins');
+
+		//The tab comes from a fixed list, so the file name cannot point anywhere else
+		require_once $this->zamartz_settings_path . "/class-network-settings-{$current_tab}.php";
 		$class_name = 'Zamartz_Network_Settings_' . ucfirst($current_tab);
-
-		//Class instantiate
 		$zamartz_settings = new $class_name;
-
-		//Initialize class core settings
-		$zamartz_settings->init();
-
-		//Get page content settings
-		$page_content_settings = $zamartz_settings->get_page_settings();
-
-		//Return settings
-		return $page_content_settings;
+		$zamartz_settings->init($current_section);
+		return $zamartz_settings->get_page_settings();
 	}
-
 }
