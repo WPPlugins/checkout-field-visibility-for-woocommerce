@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The network admin dashboard specific functionality of the plugin. 
  * The admin-specific functionality of the plugin.
@@ -57,16 +59,19 @@ class Zamartz_Network_Dashboard
             'accordion_class' => '',
             'title' => __('My Add-ons', "checkout-field-visibility-for-woocommerce")
         );
-        ob_start();
-        $this->generate_accordion_html($accordion_settings, $table_section_array);
-        $html_content = ob_get_clean();
-
-        $addon_content = $this->render_active_addons_site_list($site_list, $html_content);
-
+        //Printed in place when the column is drawn (since 2.4.3), so every value is escaped where it is printed.
+        //As before, the column is empty when no site has an add-on active.
         $page_structure[] = array(
             'desktop_span' => '50',
             'mobile_span' => '100',
-            'content' => $addon_content
+            'content' => function () use ($accordion_settings, $table_section_array, $site_list) {
+                $site_table_section_array = $this->get_active_addons_site_list($site_list);
+                if (empty($site_table_section_array['row_data'])) {
+                    return;
+                }
+                $this->generate_accordion_html($accordion_settings, $table_section_array);
+                $this->print_active_addons_site_list($site_table_section_array);
+            }
         );
 
         //Render the second column of the dashboard
@@ -85,14 +90,25 @@ class Zamartz_Network_Dashboard
             return '';
         }
 
+        ob_start();
+        $this->print_active_addons_site_list($table_section_array);
+        return $html_content .= ob_get_clean();
+    }
+
+    /**
+     * Print the "Site with Active Add-ons" accordion in place.
+     *
+     * @since 2.4.3
+     * @param array $table_section_array  From get_active_addons_site_list().
+     */
+    public function print_active_addons_site_list($table_section_array)
+    {
         $accordion_settings = array(
             'type' => 'simple_accordion',
             'accordion_class' => 'site-active-add-ons',
             'title' => __("Site with Active Add-ons", "checkout-field-visibility-for-woocommerce")
         );
-        ob_start();
         $this->generate_accordion_html($accordion_settings, $table_section_array);
-        return $html_content .= ob_get_clean();
     }
 
     /**

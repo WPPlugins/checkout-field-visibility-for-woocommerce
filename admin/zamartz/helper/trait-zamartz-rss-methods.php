@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Common functionality utilized in multiple class files. 
  * 
@@ -429,14 +431,40 @@ trait Zamartz_RSS_Methods
      */
     public function rss_feed_setup()
     {
+        ob_start();
+        $this->print_rss_feed();
+        return ob_get_clean();
+    }
+
+    /**
+     * Print the accordion of rss_feed_setup() in place, escaped where it is printed.
+     *
+     * @since    2.4.3
+     */
+    public function print_rss_feed()
+    {
+        $accordion = $this->get_rss_feed_accordion();
+        if ($accordion !== null) {
+            $this->generate_accordion_html($accordion['accordion_settings'], $accordion['table_section_array']);
+        }
+    }
+
+    /**
+     * The accordion settings and rows for the RSS feeds, or null when there is nothing to show.
+     *
+     * @since    2.4.3
+     * @return   array|null  'accordion_settings' and 'table_section_array'.
+     */
+    private function get_rss_feed_accordion()
+    {
         //Nothing is asked of zamartz.com without the site's consent or this user's request
         if (!is_zamartz_outside_content_allowed()) {
-            return '';
+            return null;
         }
 
         $rss_feed = $this->rss_feeds;
         if (empty($rss_feed) || !is_array($rss_feed)) {
-            return '';
+            return null;
         }
 
         $table_section_array = array(
@@ -458,7 +486,7 @@ trait Zamartz_RSS_Methods
         }
         // No feed had anything to show: leave the whole section out instead of drawing an empty box.
         if (empty($row_data)) {
-            return '';
+            return null;
         }
 
         $table_section_array['row_data'] = $row_data;
@@ -471,9 +499,9 @@ trait Zamartz_RSS_Methods
         );
 
 
-        ob_start();
-        $this->generate_accordion_html($accordion_settings, $table_section_array);
-        $ads_html = ob_get_clean();
-        return $ads_html;
+        return array(
+            'accordion_settings' => $accordion_settings,
+            'table_section_array' => $table_section_array,
+        );
     }
 }

@@ -7,7 +7,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 11.3
 WC tested up to: 11.3
-Stable tag: 4.0.1
+Stable tag: 4.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,7 +41,7 @@ The free plugin works fully without it.
 
 = What this plugin sends =
 
-Nothing, unless the site owner says yes to "Share anonymous events for ZAMARTZ plugins" (asked once in the admin, and changed any time under ZAMARTZ > Settings > General). With a yes, it sends an anonymous event to zamartz.com when the plugin is activated, deactivated (with the reason picked, if any) or deleted: the plugin's name, the event, and a one-way code made from the site's address (not the address itself). No email, user, order or shop data is sent. With the same yes, the ZAMARTZ dashboard loads news from zamartz.com once a day.
+Nothing, unless the site owner says yes to "Share anonymous events for ZAMARTZ plugins" (asked once in the admin, and changed any time under ZAMARTZ > Settings > General). With a yes, it sends an anonymous event to zamartz.com when the plugin is activated, deactivated (with the reason picked, if any) or deleted: the plugin's name, the event, and a one-way code made from the site's address (not the address itself). No email, user, order or shop data is sent. With the same yes, the ZAMARTZ dashboard loads news from zamartz.com once a day. Zamartz's privacy policy: https://zamartz.com/privacy-policy/
 
 == Installation ==
 
@@ -74,6 +74,16 @@ They are not shown on sites with an active paid add-on license, and each box can
 
 == Changelog ==
 
+= 4.0.2 =
+
+* WordPress.org Plugin Check fixes: escaping at the point of output, direct file access protection; no change in behaviour.
+* Shared ZAMARTZ admin 2.4.3.
+* Security hardening for WordPress.org's plugin check: every file now refuses to run when opened directly, the messages a checkout refusal sends are escaped (the Checkout block shows them exactly as before), the admin notice is escaped where it is printed, and the Checkout block's hiding style is handed to WordPress instead of being printed by the plugin.
+* Fixed (with the paid add-on): a field a rule set makes required that the store hides (such as Company on the Checkout block) is now shown in that address form, so the order can be placed.
+* Changed: the plugin no longer creates a global variable for itself.
+* Shorter upgrade notices, within WordPress.org's 300-character limit.
+* The changes of 4.0.0 and earlier moved to changelog.txt, to keep this readme within WordPress.org's size limit.
+
 = 4.0.1 =
 
 * New plugin icon, banners and ZAMARTZ dashboard picture.
@@ -87,63 +97,17 @@ They are not shown on sites with an active paid add-on license, and each box can
 * Changed: a rule set whose saved condition this plugin does not check now says so in plain words, without naming the paid add-on.
 * Removed the "Paid add-on" row from the plugin's table on ZAMARTZ > Status (the add-on adds its own rows when it is installed).
 
-= 4.0.0 =
+= Earlier versions =
 
-The paid features move to a separate paid add-on. Your rule sets and your license are kept.
-
-* Changed: the paid features (more rule sets, the conditions other than the order total, required fields, hiding a whole section, the terms, create account and signed-in rules, messages, import, the search results setting and the network screen) moved to the paid add-on from zamartz.com. A site with a license installs the add-on to keep them; the license carries over with nothing to enter again. Nothing paid became free and nothing free became paid.
-* Changed: "Stop other rules" (paid add-on) now ends the checking only when its own rule set applies. In 2.0.0 a rule set with "Stop other rules" that did not apply also stopped every rule set after it.
-* New: the free rule set's order total condition works, as this readme always said. In 2.0.0 the free plugin could not save a condition and applied its rule set to every order. A rule set saved by the free 2.0.0 has no condition and keeps applying to every order.
-* New: the settings are in WooCommerce's settings and in ZAMARTZ > Settings > Plugins, one set of settings in two places. The WooCommerce tabs now show even while a section is switched off, because its switch is there.
-* New: WooCommerce Shop Managers can change the rule sets. The ZAMARTZ General tab stays administrators only.
-* Fixed: "Hide the terms and conditions" stayed on for every later customer once one order matched.
-* Fixed: every WooCommerce notice (other plugins' included) was cleared each time an order was placed.
-* Fixed: a message was cut at its first apostrophe when saved ("We don't ship" became "We don").
-* Fixed: on the Checkout block a billing rule also hid or required the shipping field (and the other way round), and the rules were barely checked on the server. Each section's rules now apply to its own form and are enforced when the order is placed.
-* Fixed: on the Checkout block, hiding a field WooCommerce requires (such as Last name or Postal code) no longer makes the order fail with "is required". Hiding a field in billing only keeps the shipping field required, and the other way round.
-* Fixed: on the Checkout block, a field a rule hid when the page loaded never came back when a coupon (or a quantity, shipping method or address change) stopped the rule from applying, and the order then failed with "is required". The rules now follow the cart while the shopper is on the page: fields are hidden and shown again at once.
-* Fixed: on the classic checkout the same change left the fields as they were drawn (as in 2.0.0); the checkout page now reloads when the rules for the cart change.
-* Fixed: an amount such as "19,99" was read as 1999; it is now 19.99 ("1,000" is still 1000).
-* Fixed: the settings save could write any option whose name contained the plugin's prefix, and any option at all through a special name. It now saves only the section's own settings.
-* Fixed: the settings save and every admin request now check the user's permission and a security code.
-* Fixed: a translated "Free" label could switch the free plugin's checks off.
-* Fixed: uninstalling deleted nothing (the option prefix was added twice). It now deletes the plugin's own settings, its rule sets included; it never deletes the license or the paid add-on's settings. Deleting the paid add-on removes the license and the add-on's own settings, never a setting of this plugin.
-* Fixed: messages were printed more than once and into the checkout's own updates on the classic checkout; they now show once above the form.
-* Fixed: a field another plugin put first in the billing or shipping fields stopped the rules for that section.
-* Fixed: PHP 8 warnings (properties created on the fly, FILTER_SANITIZE_STRING).
-* Removed: the plugin's own copies of the usage events; the shared ZAMARTZ admin sends them, only with the site owner's yes, without waiting for an answer.
-* Requires WordPress 7.0, PHP 7.4 and WooCommerce 11.3. Tested up to WordPress 7.1 and WooCommerce 11.3. Declares support for order storage in custom tables and the Checkout block.
-
-= 2.0.0 =
-
-* NEW: WooCommerce Checkout Blocks support (first major blocks release)
-* NEW: Shared rules engine for classic and block checkout
-* NEW: Block checkout field hide/required via country locale and Store API validation
-* NEW: Block checkout support for hiding billing/shipping sections, terms, create account, and logged-in requirements
-* NEW: Ruleset messages display in the Store Notices block when placed on checkout
-* NEW: All qualifying ruleset messages can display when multiple rules match (paid)
-* NEW: Admin option to disable entire billing/shipping section on block checkout
-* IMPROVED: Order total and subtotal condition semantics aligned with WooCommerce cart totals
-* IMPROVED: Coupon matching supports coupon codes and legacy IDs
-
-= 1.5.0 =
-
-* Updated accepted product IDs
-* Improved order total validation
-
-= 1.4.0 =
-
-* Security fix: patched a path traversal problem in the admin settings
-* Improved input validation for admin settings tabs
-
-= 1.0.0 =
-
-* First version, replacing the legacy plugin WooCommerce Hide Billing Fields.
+See changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
 
+= 4.0.2 =
+Security hardening for WordPress.org's plugin check. Nothing to do; your settings are unchanged.
+
 = 4.0.1 =
-New plugin images and better Checkout block accessibility. Changed: a rule set saved with an operator that does not fit its condition is no longer used at checkout until you choose an operator; earlier versions used it on every order (list conditions) or never (amount conditions). Your saved settings are not changed.
+New images and better Checkout block accessibility. A rule set whose operator does not fit its condition is no longer used until you choose an operator on the settings screen. Your saved settings are not changed.
 
 = 4.0.0 =
 Paid features move to a separate paid add-on from zamartz.com; your rule sets and license are kept. Licensed sites: install the add-on before updating. "Stop other rules" now stops only when its own rule set applies.

@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The Paid Add-Ons tab (slug "addons"): activation only, one section per paid add-on.
  *

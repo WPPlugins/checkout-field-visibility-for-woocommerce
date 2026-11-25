@@ -38,7 +38,7 @@ class Wp_Woo_Checkout_Vis_Fields {
 	 * @since 4.0.0
 	 * @var string
 	 */
-	const BUNDLED_ZAMARTZ_ADMIN_VERSION = '2.4.2';
+	const BUNDLED_ZAMARTZ_ADMIN_VERSION = '2.4.3';
 
 	/**
 	 * The paid add-on's product page on zamartz.com (the plugin's own Plugin URI since version 1).
@@ -135,6 +135,37 @@ class Wp_Woo_Checkout_Vis_Fields {
 	 * @var string
 	 */
 	private $woocommerce_plugin_path = 'woocommerce/woocommerce.php';
+
+	/**
+	 * The running plugin, made by start(). Kept here so the plugin creates no global variable.
+	 *
+	 * @since 4.0.2
+	 * @var Wp_Woo_Checkout_Vis_Fields|null
+	 */
+	private static $running_instance = null;
+
+	/**
+	 * Start the plugin once and return it (the main file calls this).
+	 *
+	 * @since  4.0.2
+	 * @return Wp_Woo_Checkout_Vis_Fields
+	 */
+	public static function start() {
+		if ( null === self::$running_instance ) {
+			self::$running_instance = new self();
+		}
+		return self::$running_instance;
+	}
+
+	/**
+	 * The running plugin, or null before it started.
+	 *
+	 * @since  4.0.2
+	 * @return Wp_Woo_Checkout_Vis_Fields|null
+	 */
+	public static function get_running_instance() {
+		return self::$running_instance;
+	}
 
 	/**
 	 * Set the plugin up and register its hooks.
@@ -276,15 +307,19 @@ class Wp_Woo_Checkout_Vis_Fields {
 		}
 		echo '<div class="notice notice-error">';
 		foreach ( $this->error_messages as $problem ) {
+			echo '<p>';
 			if ( 'woocommerce_missing' === $problem ) {
-				$message = sprintf(
-					/* translators: 1: this plugin's name, 2: link to WooCommerce. */
-					esc_html__( '%1$s needs %2$s to be installed and active.', 'checkout-field-visibility-for-woocommerce' ),
-					esc_html( $this->plugin_display_name ),
-					'<a href="https://wordpress.org/plugins/woocommerce/">WooCommerce</a>'
+				echo wp_kses(
+					sprintf(
+						/* translators: 1: this plugin's name, 2: link to WooCommerce. */
+						__( '%1$s needs %2$s to be installed and active.', 'checkout-field-visibility-for-woocommerce' ),
+						esc_html( $this->plugin_display_name ),
+						'<a href="https://wordpress.org/plugins/woocommerce/">WooCommerce</a>'
+					),
+					array( 'a' => array( 'href' => array() ) )
 				);
 			} else {
-				$message = esc_html(
+				echo esc_html(
 					sprintf(
 						/* translators: %s: this plugin's name. */
 						__( 'The older WooCommerce Hide Billing Fields plugin is active. Deactivate it to use %s.', 'checkout-field-visibility-for-woocommerce' ),
@@ -292,7 +327,7 @@ class Wp_Woo_Checkout_Vis_Fields {
 					)
 				);
 			}
-			echo '<p>' . $message . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			echo '</p>';
 		}
 		echo '</div>';
 	}
@@ -314,7 +349,7 @@ class Wp_Woo_Checkout_Vis_Fields {
 	public function set_zamartz_admin_version() {
 		global $zamartz_admin_version;
 		if ( ! is_array( $zamartz_admin_version ) ) {
-			$zamartz_admin_version = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Shared with the other Zamartz plugins.
+			$zamartz_admin_version = array();
 		}
 		$zamartz_admin_version[ $this->plugin_input_prefix ] = array(
 			'version' => self::BUNDLED_ZAMARTZ_ADMIN_VERSION,

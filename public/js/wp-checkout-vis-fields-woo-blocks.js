@@ -44,9 +44,9 @@
 	var CART_STORE = 'wc/store/cart';
 	var SECTIONS = [ 'billing', 'shipping' ];
 	var FIELDS_HIDDEN_ON_THE_PAGE = [ 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'phone' ];
-	var SELECTOR_PATTERN = /^[A-Za-z0-9_\-.#\[\]="\/: >]+$/;
-	var STYLE_ID = config.styleId || 'zamartz-checkout-visibility-hiding';
-	var REGION_ID = STYLE_ID + '-announcements';
+	var SELECTOR_PATTERN = /^[A-Za-z0-9_\-.#\[\]="\/: >()]+$/;
+	var STYLE_ID = config.styleId || 'zamartz-checkout-visibility-hiding-inline-css';
+	var REGION_ID = 'zamartz-checkout-visibility-hiding-announcements';
 	var labels = config.fieldLabels || {};
 	var texts = config.i18n || {};
 
@@ -112,7 +112,18 @@
 				selectors.push( selector );
 			}
 		} );
-		return selectors.length ? selectors.join( ',' ) + '{display:none!important}' : '';
+		// A selector with a parenthesis (:has()) gets its own rule, so a browser that cannot read it drops only that rule.
+		var ownRules = selectors.filter( function ( selector ) {
+			return selector.indexOf( '(' ) !== -1;
+		} );
+		var shared = selectors.filter( function ( selector ) {
+			return selector.indexOf( '(' ) === -1;
+		} );
+		var css = shared.length ? shared.join( ',' ) + '{display:none!important}' : '';
+		ownRules.forEach( function ( selector ) {
+			css += selector + '{display:none!important}';
+		} );
+		return css;
 	}
 
 	function styleElement() {
@@ -332,7 +343,8 @@
 		// The plugin printed the page's style already; the script only writes when the result differs.
 		lastAppliedText = safely( function () {
 			var element = document.getElementById( STYLE_ID );
-			return element ? element.textContent : null;
+			// WordPress prints the inline style with a line break around it.
+			return element ? element.textContent.trim() : null;
 		}, null );
 		takeResult( config, false );
 		followCart();

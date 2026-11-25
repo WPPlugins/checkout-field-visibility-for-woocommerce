@@ -27,6 +27,7 @@
  * @package    Wp_Woo_Checkout_Vis_Fields
  */
 
+defined( 'ABSPATH' ) || exit;
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 require_once __DIR__ . '/includes/class-woo-checkout-vis-fields-ruleset-options.php';

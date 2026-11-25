@@ -87,12 +87,21 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	const EXTENSION_NAMESPACE = 'checkout-field-visibility-for-woocommerce';
 
 	/**
-	 * The id of the style element that hides fields and page parts on the Checkout block.
+	 * The style handle whose inline style hides fields and page parts on the Checkout block.
+	 *
+	 * @since 4.0.2
+	 * @var string
+	 */
+	const STYLE_HANDLE = 'zamartz-checkout-visibility-hiding';
+
+	/**
+	 * The id of that style element: WordPress prints a handle's inline style as <style id="<handle>-inline-css">.
+	 * Since 4.0.2 (before: zamartz-checkout-visibility-hiding, printed by the plugin itself).
 	 *
 	 * @since 4.0.0
 	 * @var string
 	 */
-	const STYLE_ELEMENT_ID = 'zamartz-checkout-visibility-hiding';
+	const STYLE_ELEMENT_ID = 'zamartz-checkout-visibility-hiding-inline-css';
 
 	/**
 	 * The fields that can be hidden by CSS in an address form (not the email, which is in its own form, nor the country).
@@ -149,14 +158,6 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	 * @var array|null
 	 */
 	private static $possibly_hidden_fields = null;
-
-	/**
-	 * The page data the hiding style element was printed with on this page.
-	 *
-	 * @since 4.0.0
-	 * @var array|null
-	 */
-	private $page_data = null;
 
 	/**
 	 * Register the Checkout block hooks.
@@ -665,7 +666,8 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	}
 
 	/**
-	 * Keep the CSS selectors that are plain selectors: letters, digits, spaces and . # [ ] = " / : > - _ only.
+	 * Keep the CSS selectors that are plain selectors: letters, digits, spaces and . # [ ] = " / : > ( ) - _ only.
+	 * Parentheses since 4.0.2, for :has(): such a selector gets a rule of its own (get_hiding_css()).
 	 *
 	 * @since  4.0.0
 	 * @param  mixed $selectors The selectors.
@@ -674,7 +676,7 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	public static function clean_selectors( $selectors ) {
 		$kept = array();
 		foreach ( (array) $selectors as $selector ) {
-			if ( is_string( $selector ) && '' !== trim( $selector ) && preg_match( '#^[A-Za-z0-9_\-.\#\[\]="/: >]+$#', $selector ) ) {
+			if ( is_string( $selector ) && '' !== trim( $selector ) && preg_match( '#^[A-Za-z0-9_\-.\#\[\]="/: >()]+$#', $selector ) ) {
 				$kept[] = trim( $selector );
 			}
 		}
@@ -723,10 +725,15 @@ class Woo_Checkout_Vis_Fields_Blocks {
 			}
 		}
 		$selectors = array_merge( $selectors, self::clean_selectors( isset( $page_data['hiddenParts'] ) ? $page_data['hiddenParts'] : array() ) );
-		if ( empty( $selectors ) ) {
-			return '';
+		$selectors = array_values( array_unique( $selectors ) );
+		// A selector with a parenthesis (:has()) gets its own rule, so a browser that cannot read it drops only that rule.
+		$own_rules = array_values( array_filter( $selectors, static function ( $selector ) { return false !== strpos( $selector, '(' ); } ) );
+		$shared    = array_values( array_diff( $selectors, $own_rules ) );
+		$css       = empty( $shared ) ? '' : implode( ',', $shared ) . '{display:none!important}';
+		foreach ( $own_rules as $selector ) {
+			$css .= $selector . '{display:none!important}';
 		}
-		return implode( ',', $selectors ) . '{display:none!important}';
+		return $css;
 	}
 
 	/**
@@ -749,12 +756,12 @@ class Woo_Checkout_Vis_Fields_Blocks {
 			true
 		);
 
-		$this->page_data = self::get_page_data();
+		$page_data = self::get_page_data();
 		wp_localize_script(
 			self::SCRIPT_HANDLE,
 			'zamartzCheckoutVisibility',
 			array_merge(
-				$this->page_data,
+				$page_data,
 				array(
 					'namespace'   => self::EXTENSION_NAMESPACE,
 					'styleId'     => self::STYLE_ELEMENT_ID,
@@ -770,11 +777,25 @@ class Woo_Checkout_Vis_Fields_Blocks {
 			)
 		);
 
-		// In the head, so nothing hidden shows before the script runs; in the footer when the head is already out.
-		if ( did_action( 'wp_head' ) && ! doing_action( 'wp_head' ) ) {
-			add_action( 'wp_footer', array( $this, 'print_hiding_style' ), 1 );
-		} else {
-			add_action( 'wp_head', array( $this, 'print_hiding_style' ), 99 );
+		self::add_hiding_style( $page_data );
+	}
+
+	/**
+	 * Hand WordPress the style with the load-time result, as the inline style of a style handle with no file.
+	 *
+	 * WordPress prints it in the head, so nothing hidden shows before the script runs, or in the footer when the
+	 * head is already out. With nothing hidden there is no style element; the block script makes one when the
+	 * result changes, and rewrites it as the cart changes.
+	 *
+	 * @since 4.0.2
+	 * @param array $page_data From get_page_data().
+	 */
+	public static function add_hiding_style( $page_data ) {
+		wp_register_style( self::STYLE_HANDLE, false, array(), WP_WOO_CHECKOUT_VIS_FIELDS_VERSION );
+		wp_enqueue_style( self::STYLE_HANDLE );
+		$css = self::get_hiding_css( $page_data );
+		if ( '' !== $css ) {
+			wp_add_inline_style( self::STYLE_HANDLE, $css );
 		}
 	}
 
@@ -804,20 +825,6 @@ class Woo_Checkout_Vis_Fields_Blocks {
 			$labels['shipping'][ $woocommerce_key ] = sprintf( __( 'Shipping %s', 'checkout-field-visibility-for-woocommerce' ), $field_names[ $woocommerce_key ] );
 		}
 		return $labels;
-	}
-
-	/**
-	 * Print the style element with the load-time result. The block script rewrites it as the result changes.
-	 *
-	 * @since 4.0.0
-	 */
-	public function print_hiding_style() {
-		if ( null === $this->page_data ) {
-			return;
-		}
-		$css = self::get_hiding_css( $this->page_data );
-		echo '<style id="' . esc_attr( self::STYLE_ELEMENT_ID ) . '">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from fixed field keys and selectors that clean_selectors() limited to plain selector characters.
-		$this->page_data = null;
 	}
 
 	/**
@@ -893,7 +900,8 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	 */
 	public static function refuse( $error_code, $message ) {
 		if ( class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
-			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( $error_code, $message, 400 );
+			// Escaped as WooCommerce escapes its own: the Checkout block decodes the entities (decodeEntities) before showing the message.
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( esc_html( $error_code ), esc_html( $message ), 400 );
 		}
 	}
 

@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The Zamartz admin dashboard specific functionality of the plugin. 
  * The admin-specific functionality of the plugin.
@@ -47,7 +49,8 @@ class Zamartz_Dashboard
 		);
 
 		//"My Plugins": full Zamartz plugins, listed above the add-ons (since 2.2.2)
-		$plugin_content = '';
+		//The columns are printed in place when drawn (since 2.4.3), so every value is escaped where it is printed
+		$plugin_content = null;
 		$plugin_settings_array = apply_filters('zamartz_dashboard_plugin_settings', array());
 		if (!empty($plugin_settings_array)) {
 			$plugin_table_section_array = array(
@@ -60,16 +63,16 @@ class Zamartz_Dashboard
 					)
 				),
 			);
-			ob_start();
-			$this->generate_accordion_html(
-				array(
-					'type' => '',
-					'accordion_class' => '',
-					'title' => __("My Plugins", "checkout-field-visibility-for-woocommerce")
-				),
-				$plugin_table_section_array
-			);
-			$plugin_content = ob_get_clean();
+			$plugin_content = function () use ($plugin_table_section_array) {
+				$this->generate_accordion_html(
+					array(
+						'type' => '',
+						'accordion_class' => '',
+						'title' => __("My Plugins", "checkout-field-visibility-for-woocommerce")
+					),
+					$plugin_table_section_array
+				);
+			};
 		}
 
 		if (!empty($addon_settings_array)) {
@@ -89,15 +92,17 @@ class Zamartz_Dashboard
 					'alt' => __("Click to see all My Paid Add-Ons settings", "checkout-field-visibility-for-woocommerce")
 				)
 			);
-			ob_start();
-			$this->generate_accordion_html($accordion_settings, $table_section_array);
-			$addon_content = ob_get_clean();
 			$page_structure[] = array(
 				'desktop_span' => '50',
 				'mobile_span' => '100',
-				'content' => $plugin_content . $addon_content
+				'content' => function () use ($plugin_content, $accordion_settings, $table_section_array) {
+					if ($plugin_content !== null) {
+						$plugin_content();
+					}
+					$this->generate_accordion_html($accordion_settings, $table_section_array);
+				}
 			);
-		} elseif ($plugin_content !== '') {
+		} elseif ($plugin_content !== null) {
 			$page_structure[] = array(
 				'desktop_span' => '50',
 				'mobile_span' => '100',

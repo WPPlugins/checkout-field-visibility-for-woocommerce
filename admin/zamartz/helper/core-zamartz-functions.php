@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Functions shared by every copy of the Zamartz admin.
  *
@@ -206,6 +208,12 @@ if (!function_exists('get_zamartz_posted_value')) {
     /**
      * One value from the POST request, with WordPress's added slashes removed, or '' when absent.
      *
+     * Since 2.4.3 the value is also cleaned with sanitize_text_field() where
+     * it is read. Every caller (nonces, keys, the review and deactivation
+     * answers) already cleaned it that way or more strictly, so nothing it
+     * gives them changes. The serialized settings form is read by
+     * get_zamartz_posted_form_data(), not through this.
+     *
      * @since 2.3.1
      * @param  string $field_name
      * @return string
@@ -216,7 +224,8 @@ if (!function_exists('get_zamartz_posted_value')) {
         if (!isset($_POST[$field_name]) || !is_scalar($_POST[$field_name])) {
             return '';
         }
-        return (string) wp_unslash($_POST[$field_name]); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        //Cleaned where it is read (since 2.4.3, WordPress.org's automated check); every caller cleaned it further already
+        return sanitize_text_field(wp_unslash((string) $_POST[$field_name])); // phpcs:ignore WordPress.Security.NonceVerification.Missing
     }
 }
 
@@ -363,6 +372,7 @@ if (!function_exists('should_zamartz_admin_load_assets')) {
     {
         $screen_id = (string) $screen_id;
         if ($request_arguments === null) {
+            // preflight-reviewed: only compared with screen names below (is_string checked) to choose which files to load.
             $request_arguments = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only read to choose which files to load.
         }
         $current_tab = isset($request_arguments['tab']) && is_string($request_arguments['tab']) ? $request_arguments['tab'] : '';
@@ -407,7 +417,14 @@ if (!function_exists('get_zamartz_posted_form_data')) {
     function get_zamartz_posted_form_data($field_name = 'form_data')
     {
         $form_fields = array();
-        parse_str(get_zamartz_posted_value($field_name), $form_fields);
+        /*
+         * The form is URL-encoded by the script (jQuery's serialize()), so it
+         * holds no tags and no spaces: wp_strip_all_tags() leaves it exactly as
+         * it is, and removes tags from anything else posted there (since 2.4.3).
+         */
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Callers verify the nonce.
+        $form_string = isset($_POST[$field_name]) && is_string($_POST[$field_name]) ? wp_strip_all_tags(wp_unslash($_POST[$field_name])) : '';
+        parse_str($form_string, $form_fields);
         return is_array($form_fields) ? $form_fields : array();
     }
 }
@@ -466,26 +483,190 @@ if (!function_exists('get_zamartz_allowed_admin_html')) {
             'aria-expanded' => true,
             'aria-hidden' => true,
             'aria-live' => true,
+            //Since 2.4.3, when every label, note and table cell is printed through wp_kses() with this list
+            'aria-atomic' => true,
+            'aria-busy' => true,
+            'aria-checked' => true,
+            'aria-disabled' => true,
+            'aria-haspopup' => true,
+            'aria-invalid' => true,
+            'aria-modal' => true,
+            'aria-owns' => true,
+            'aria-pressed' => true,
+            'aria-required' => true,
+            'aria-selected' => true,
+            'hidden' => true,
             'data-*' => true,
         );
         $form_controls = array(
-            'input' => array('type' => true, 'name' => true, 'value' => true, 'checked' => true, 'readonly' => true, 'disabled' => true, 'required' => true, 'min' => true, 'max' => true, 'step' => true, 'placeholder' => true, 'maxlength' => true, 'size' => true, 'pattern' => true, 'autocomplete' => true, 'multiple' => true),
-            'select' => array('name' => true, 'multiple' => true, 'required' => true, 'disabled' => true),
-            'option' => array('value' => true, 'selected' => true, 'disabled' => true),
-            'textarea' => array('name' => true, 'rows' => true, 'cols' => true, 'readonly' => true, 'required' => true, 'placeholder' => true),
-            'button' => array('type' => true, 'name' => true, 'value' => true, 'disabled' => true),
+            'input' => array('type' => true, 'name' => true, 'value' => true, 'checked' => true, 'readonly' => true, 'disabled' => true, 'required' => true, 'min' => true, 'max' => true, 'step' => true, 'placeholder' => true, 'maxlength' => true, 'size' => true, 'pattern' => true, 'autocomplete' => true, 'multiple' => true, 'form' => true, 'list' => true, 'inputmode' => true, 'accept' => true),
+            'select' => array('name' => true, 'multiple' => true, 'required' => true, 'disabled' => true, 'size' => true, 'autocomplete' => true, 'form' => true),
+            'option' => array('value' => true, 'selected' => true, 'disabled' => true, 'label' => true),
+            'optgroup' => array('label' => true, 'disabled' => true),
+            'textarea' => array('name' => true, 'rows' => true, 'cols' => true, 'readonly' => true, 'required' => true, 'placeholder' => true, 'disabled' => true, 'autocomplete' => true, 'maxlength' => true, 'form' => true),
+            'button' => array('type' => true, 'name' => true, 'value' => true, 'disabled' => true, 'form' => true),
             'label' => array('for' => true),
-            'fieldset' => array(),
+            'fieldset' => array('disabled' => true, 'name' => true),
+            'legend' => array(),
         );
+
+        /*
+         * Inline SVG (since 2.4.3): icons in notes and labels, and the chart
+         * previews Chart Blocks shows in additional_content. Names are in
+         * lower case, as wp_kses() looks them up (viewBox is "viewbox"; a
+         * browser puts the case back when it reads the page).
+         */
+        $svg_attribute_names = array(
+            'xmlns', 'version', 'viewbox', 'preserveaspectratio', 'focusable', 'overflow',
+            'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'dx', 'dy', 'd', 'points',
+            'width', 'height', 'pathlength', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width',
+            'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin',
+            'stroke-miterlimit', 'opacity', 'transform', 'text-anchor', 'dominant-baseline', 'alignment-baseline',
+            'font-size', 'font-weight', 'font-family', 'vector-effect', 'shape-rendering', 'visibility', 'display',
+            'mask', 'clip-path', 'clip-rule', 'maskunits', 'maskcontentunits', 'clippathunits', 'gradientunits',
+            'gradienttransform', 'offset', 'stop-color', 'stop-opacity', 'href',
+        );
+        $svg_attributes = array_fill_keys($svg_attribute_names, true);
+        foreach (array('svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'title', 'desc', 'defs', 'lineargradient', 'radialgradient', 'stop', 'clippath', 'mask', 'use', 'symbol', 'pattern') as $svg_element) {
+            $form_controls[$svg_element] = $svg_attributes;
+        }
 
         $allowed_html = wp_kses_allowed_html('post');
         foreach ($form_controls as $tag_name => $attributes) {
             $allowed_html[$tag_name] = isset($allowed_html[$tag_name]) ? array_merge($allowed_html[$tag_name], $attributes) : $attributes;
         }
+        //Table cells and parts a plugin's own markup uses (since 2.4.3)
+        foreach (array('th', 'td') as $cell_element) {
+            $allowed_html[$cell_element] = array_merge(isset($allowed_html[$cell_element]) ? $allowed_html[$cell_element] : array(), array('colspan' => true, 'rowspan' => true, 'headers' => true, 'scope' => true, 'abbr' => true, 'valign' => true));
+        }
+        foreach (array('tr', 'tbody', 'thead', 'tfoot', 'table') as $table_element) {
+            $allowed_html[$table_element] = array_merge(isset($allowed_html[$table_element]) ? $allowed_html[$table_element] : array(), array('valign' => true));
+        }
+        foreach (array('figure', 'figcaption', 'caption', 'colgroup', 'col', 'small', 'cite', 'code', 'sup', 'sub', 'abbr') as $text_element) {
+            if (!isset($allowed_html[$text_element])) {
+                $allowed_html[$text_element] = array();
+            }
+        }
+        $allowed_html['canvas'] = array('width' => true, 'height' => true);
+        $allowed_html['col']['span'] = true;
+        $allowed_html['colgroup']['span'] = true;
         foreach ($allowed_html as $tag_name => $attributes) {
             $allowed_html[$tag_name] = array_merge($common_attributes, is_array($attributes) ? $attributes : array());
         }
         return $allowed_html;
+    }
+}
+
+if (!function_exists('get_zamartz_allowed_plugin_html')) {
+    /**
+     * The allow-list the shared admin prints plugin-supplied HTML with, after the zamartz_admin_allowed_html filter.
+     *
+     * $context is 'text' for labels, titles, descriptions, notes, help
+     * text and table cells, and 'markup' for markup a plugin built itself
+     * (a field's 'additional_content', a column's 'content'), which may
+     * also hold a style element (Chart Blocks' site colors). A plugin
+     * extends the list for its own content with the filter:
+     *
+     *     add_filter( 'zamartz_admin_allowed_html', function ( $allowed_html, $context ) {
+     *         $allowed_html['meter'] = array( 'value' => true, 'min' => true, 'max' => true );
+     *         return $allowed_html;
+     *     }, 10, 2 );
+     *
+     * @since 2.4.3
+     * @param  string $context  'text' or 'markup'.
+     * @return array  Allowed tags and attributes, in wp_kses()'s format.
+     */
+    function get_zamartz_allowed_plugin_html($context = 'text')
+    {
+        $allowed_html = get_zamartz_allowed_admin_html();
+        if ($context === 'markup') {
+            $allowed_html['style'] = array('media' => true, 'id' => true);
+        }
+        $filtered_html = apply_filters('zamartz_admin_allowed_html', $allowed_html, $context);
+        return is_array($filtered_html) ? $filtered_html : $allowed_html;
+    }
+}
+
+if (!function_exists('zamartz_allow_plugin_styles')) {
+    /**
+     * Let the colors plugins write in style attributes through wp_kses() while the shared admin draws (since 2.4.3).
+     *
+     * WordPress's safecss_filter_attr() removes declarations with rgb(),
+     * rgba(), hsl() or hsla() colors (it lets var() and calc() through).
+     * Plugins pass such colors in their markup (Chart Blocks' previews and
+     * pills). While the shared admin draws, a declaration whose only
+     * brackets are such colors with plain numbers is allowed, and the CSS
+     * property "x" (SVG) is added; nothing else changes, so url(),
+     * expression() and the like are still removed. Calls nest: the
+     * filters are on from the first zamartz_allow_plugin_styles() until the
+     * matching zamartz_stop_allowing_plugin_styles().
+     *
+     * @since 2.4.3
+     */
+    function zamartz_allow_plugin_styles()
+    {
+        $GLOBALS['zamartz_plugin_styles_depth'] = isset($GLOBALS['zamartz_plugin_styles_depth']) ? $GLOBALS['zamartz_plugin_styles_depth'] + 1 : 1;
+        if ($GLOBALS['zamartz_plugin_styles_depth'] === 1) {
+            add_filter('safe_style_css', 'zamartz_add_plugin_style_properties');
+            add_filter('safecss_filter_attr_allow_css', 'zamartz_allow_plugin_color_functions', 10, 2);
+        }
+    }
+}
+
+if (!function_exists('zamartz_stop_allowing_plugin_styles')) {
+    /**
+     * The end of zamartz_allow_plugin_styles(): wp_kses() is back to WordPress's own rules once the outermost call ends.
+     *
+     * @since 2.4.3
+     */
+    function zamartz_stop_allowing_plugin_styles()
+    {
+        $depth = isset($GLOBALS['zamartz_plugin_styles_depth']) ? $GLOBALS['zamartz_plugin_styles_depth'] - 1 : 0;
+        $GLOBALS['zamartz_plugin_styles_depth'] = max(0, $depth);
+        if ($depth <= 0) {
+            remove_filter('safe_style_css', 'zamartz_add_plugin_style_properties');
+            remove_filter('safecss_filter_attr_allow_css', 'zamartz_allow_plugin_color_functions', 10);
+        }
+    }
+}
+
+if (!function_exists('zamartz_add_plugin_style_properties')) {
+    /**
+     * Hooked to safe_style_css while the shared admin draws: adds the SVG property "x".
+     *
+     * @since 2.4.3
+     * @param  array $properties
+     * @return array
+     */
+    function zamartz_add_plugin_style_properties($properties)
+    {
+        return array_values(array_unique(array_merge((array) $properties, array('x'))));
+    }
+}
+
+if (!function_exists('zamartz_allow_plugin_color_functions')) {
+    /**
+     * Hooked to safecss_filter_attr_allow_css while the shared admin draws: allows rgb(), rgba(), hsl() and hsla() colors with plain numbers.
+     *
+     * WordPress has already taken var(), calc() and the like out of the
+     * declaration it tests. This takes those colors out too, and tests
+     * what is left as WordPress does. The same rule as Chart Blocks'
+     * Zamartz_Chart_Blocks_Allowed_Markup::allow_color_functions().
+     *
+     * @since 2.4.3
+     * @param  bool   $allow_css        Whether WordPress allows the declaration.
+     * @param  string $css_test_string  The declaration WordPress tested.
+     * @return bool
+     */
+    function zamartz_allow_plugin_color_functions($allow_css, $css_test_string)
+    {
+        if ($allow_css || !is_string($css_test_string)) {
+            return $allow_css;
+        }
+        $number = '[-+]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|deg)?';
+        $color_pattern = '/\\b(?:rgba?|hsla?)\\(\\s*' . $number . '(?:\\s*,\\s*|\\s+)' . $number . '(?:\\s*,\\s*|\\s+)' . $number . '(?:\\s*[,\\/]\\s*' . $number . ')?\\s*\\)/i';
+        $without_colors = preg_replace($color_pattern, '', $css_test_string);
+        return $without_colors !== null && preg_match('%[\\\\(&=}]|/\\*%', $without_colors) === 0;
     }
 }
 
@@ -502,7 +683,7 @@ if (!function_exists('zamartz_kses_admin_html')) {
         if (!is_scalar($html)) {
             return '';
         }
-        return wp_kses((string) $html, get_zamartz_allowed_admin_html());
+        return wp_kses((string) $html, get_zamartz_allowed_plugin_html());
     }
 }
 
@@ -525,6 +706,45 @@ if (!function_exists('get_zamartz_admin_link_address')) {
             return '#';
         }
         return esc_url($address);
+    }
+}
+
+if (!function_exists('get_zamartz_admin_link_url')) {
+    /**
+     * A link address, not yet escaped: "#" for an empty or "javascript:" address.
+     *
+     * Print it with esc_url() where it is printed (WordPress.org's automated
+     * check accepts escaping only at the point of output).
+     * get_zamartz_admin_link_address() returns the same address escaped.
+     *
+     * @since 2.4.3
+     * @param  mixed $address
+     * @return string
+     */
+    function get_zamartz_admin_link_url($address)
+    {
+        $address = is_scalar($address) ? trim((string) $address) : '';
+        if ($address === '' || stripos($address, 'javascript:') === 0) {
+            return '#';
+        }
+        return $address;
+    }
+}
+
+if (!function_exists('get_zamartz_scalar_text')) {
+    /**
+     * A label, title or note as text: '' for anything that is not a string or number.
+     *
+     * For printing through wp_kses() with get_zamartz_allowed_admin_html(),
+     * as zamartz_kses_admin_html() does.
+     *
+     * @since 2.4.3
+     * @param  mixed $value
+     * @return string
+     */
+    function get_zamartz_scalar_text($value)
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 }
 
@@ -628,7 +848,7 @@ if (!function_exists('is_zamartz_outside_content_allowed')) {
             return true;
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The nonce is checked below.
-        $nonce_value = isset($_GET['zamartz_load_outside_content']) && is_string($_GET['zamartz_load_outside_content']) ? wp_unslash($_GET['zamartz_load_outside_content']) : '';
+        $nonce_value = isset($_GET['zamartz_load_outside_content']) && is_string($_GET['zamartz_load_outside_content']) ? sanitize_text_field(wp_unslash($_GET['zamartz_load_outside_content'])) : '';
         if ($nonce_value === '') {
             return false;
         }
@@ -941,7 +1161,10 @@ if (!function_exists('get_zamartz_field_notes_for_reply')) {
             if (!is_string($field_name) || !preg_match('/^[A-Za-z0-9_\-\[\]]+$/', $field_name)) {
                 continue;
             }
+            //With the colors plugins write in style attributes allowed, as when the note is drawn (since 2.4.3)
+            zamartz_allow_plugin_styles();
             $clean_notes[$field_name] = (is_scalar($note) && $note !== false) ? trim(zamartz_kses_admin_html((string) $note)) : '';
+            zamartz_stop_allowing_plugin_styles();
         }
         return $clean_notes;
     }

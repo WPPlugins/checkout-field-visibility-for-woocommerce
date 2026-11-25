@@ -539,9 +539,9 @@ class Woo_Checkout_Visibility_Settings {
 		if ( ! wp_doing_ajax() ) {
 			return $capability;
 		}
-		$action = isset( $_REQUEST['action'] ) && is_string( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The save handler checks the nonce.
+		// The section's own save request: WordPress is running its wp_ajax_<action> hook (the handler checks the nonce).
 		foreach ( $this->settings_sections as $section ) {
-			if ( $section->get_save_action() === $action ) {
+			if ( doing_action( 'wp_ajax_' . $section->get_save_action() ) ) {
 				return self::SAVE_CAPABILITY;
 			}
 		}
@@ -734,7 +734,7 @@ class Woo_Checkout_Visibility_Settings {
 			return;
 		}
 
-		$section_type   = isset( $_POST['section_type'] ) && 'shipping' === $_POST['section_type'] ? 'shipping' : 'billing'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+		$section_type   = isset( $_POST['section_type'] ) && 'shipping' === sanitize_key( wp_unslash( $_POST['section_type'] ) ) ? 'shipping' : 'billing';
 		$section_slug   = self::SECTIONS[ $section_type ];
 		$switch_name    = Woo_Checkout_Vis_Fields_Ruleset_Options::get_section_switch_option_name( $section_type );
 		$savable_fields = self::add_ruleset_option_names(
@@ -771,14 +771,8 @@ class Woo_Checkout_Visibility_Settings {
 	 * @return array
 	 */
 	public static function read_posted_form() {
-		if ( function_exists( 'get_zamartz_posted_form_data' ) ) {
-			return get_zamartz_posted_form_data();
-		}
-		$form_fields = array();
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The nonce is in the form; each value is cleaned before it is saved.
-		$serialized_form = isset( $_POST['form_data'] ) && is_string( $_POST['form_data'] ) ? wp_unslash( $_POST['form_data'] ) : '';
-		parse_str( $serialized_form, $form_fields );
-		return is_array( $form_fields ) ? $form_fields : array();
+		// The shared admin (2.4.0 and later, which this plugin ships) reads and cleans the serialized form.
+		return function_exists( 'get_zamartz_posted_form_data' ) ? (array) get_zamartz_posted_form_data() : array();
 	}
 
 	/**

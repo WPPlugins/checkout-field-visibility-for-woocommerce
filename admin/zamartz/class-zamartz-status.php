@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The Zamartz admin status specific functionality of the plugin. 
  * The admin-specific functionality of the plugin.
@@ -38,7 +40,7 @@ class Zamartz_Status
 		echo '<h1>' . esc_html__('ZAMARTZ Status', 'checkout-field-visibility-for-woocommerce') . '</h1>';
 
 		$site_table = $this->get_site_status_table();
-		echo $this->generate_simple_table_html($site_table['table_section_array'], $site_table['table_params']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it is built.
+		$this->print_simple_table_html($site_table['table_section_array'], $site_table['table_params']);
 
 		$status_settings_array = apply_filters('zamartz_plugin_status', array());
 		foreach ((array) $status_settings_array as $table_key => $settings) {
@@ -52,7 +54,7 @@ class Zamartz_Status
 			}
 			$table_params = isset($settings['table_params']) && is_array($settings['table_params']) ? $settings['table_params'] : array();
 
-			echo $this->generate_simple_table_html($table_section_array, $table_params); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it is built.
+			$this->print_simple_table_html($table_section_array, $table_params);
 		}
 		echo '</div>';
 	}

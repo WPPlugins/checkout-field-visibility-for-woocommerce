@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The Zamartz admin general settings specific functionality of the plugin. 
  *

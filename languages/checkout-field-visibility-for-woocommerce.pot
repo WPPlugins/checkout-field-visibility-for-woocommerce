@@ -1,9 +1,9 @@
-# Translation template for Checkout Field Visibility for eCommerce 4.0.1.
+# Translation template for Checkout Field Visibility for eCommerce 4.0.2.
 # Copyright (C) Zachary Martz
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Checkout Field Visibility for eCommerce 4.0.1\n"
+"Project-Id-Version: Checkout Field Visibility for eCommerce 4.0.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/checkout-field-visibility-for-woocommerce\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -195,7 +195,7 @@ msgstr ""
 msgid "Checkout Field Visibility"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:170 admin/class-wp-checkout-vis-fields-woo-settings.php:675 admin/zamartz/helper/trait-zamartz-general.php:596
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:170 admin/class-wp-checkout-vis-fields-woo-settings.php:675 admin/zamartz/helper/trait-zamartz-general.php:605
 msgid "Version"
 msgstr ""
 
@@ -252,44 +252,44 @@ msgstr ""
 msgid "Shipping Field Visibility"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:685 admin/zamartz/helper/class-zamartz-settings-section.php:551 admin/zamartz/helper/trait-zamartz-general.php:618 admin/zamartz/helper/trait-zamartz-general.php:705 admin/zamartz/settings/class-zamartz-settings-general.php:146
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:685 admin/zamartz/helper/class-zamartz-settings-section.php:553 admin/zamartz/helper/trait-zamartz-general.php:627 admin/zamartz/helper/trait-zamartz-general.php:714 admin/zamartz/settings/class-zamartz-settings-general.php:148
 msgid "Save changes"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:729 admin/zamartz/helper/core-zamartz-functions.php:199
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:729 admin/zamartz/helper/core-zamartz-functions.php:201
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:733 admin/zamartz/helper/core-zamartz-functions.php:201
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:733 admin/zamartz/helper/core-zamartz-functions.php:203
 msgid "Nonce could not be verified!"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:764 admin/zamartz/class-wp-woo-main-zamartz-admin.php:346 admin/zamartz/helper/class-zamartz-settings-section.php:706 admin/zamartz/helper/trait-zamartz-general.php:805
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:764 admin/zamartz/class-wp-woo-main-zamartz-admin.php:348 admin/zamartz/helper/class-zamartz-settings-section.php:709 admin/zamartz/helper/trait-zamartz-general.php:814
 msgid "Your settings have been saved."
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:816 admin/zamartz/class-wp-woo-main-zamartz-admin.php:211 admin/zamartz/class-wp-woo-main-zamartz-admin.php:211 admin/zamartz/class-wp-woo-main-zamartz-admin.php:234 admin/zamartz/class-wp-woo-main-zamartz-admin.php:234
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:810 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236
 msgid "Dashboard"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:817
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:811
 msgid "The latest updates and activity for your ZAMARTZ plugins."
 msgstr ""
 
 #. translators: %s: the plugin's name.
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:833
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:827
 msgid "%s settings"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:840
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:834
 msgid "Hides billing and shipping fields at checkout."
 msgstr ""
 
-#: admin/class-zamartz-admin-status.php:90 admin/zamartz/class-zamartz-status.php:87
+#: admin/class-zamartz-admin-status.php:90 admin/zamartz/class-zamartz-status.php:89
 msgid "On"
 msgstr ""
 
-#: admin/class-zamartz-admin-status.php:91 admin/zamartz/class-zamartz-status.php:87
+#: admin/class-zamartz-admin-status.php:91 admin/zamartz/class-zamartz-status.php:89
 msgid "Off"
 msgstr ""
 
@@ -326,441 +326,441 @@ msgstr ""
 msgid "Shipping rule sets not used until an operator is chosen"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:208
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:210
 msgid "ZAMARTZ Admin Dashboard"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:215 admin/zamartz/class-wp-woo-main-zamartz-admin.php:215 admin/zamartz/class-wp-woo-main-zamartz-admin.php:237 admin/zamartz/class-wp-woo-main-zamartz-admin.php:237 admin/zamartz/helper/trait-zamartz-general.php:348 includes/class-wp-checkout-vis-fields-woo.php:201
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:217 admin/zamartz/class-wp-woo-main-zamartz-admin.php:217 admin/zamartz/class-wp-woo-main-zamartz-admin.php:239 admin/zamartz/class-wp-woo-main-zamartz-admin.php:239 admin/zamartz/helper/trait-zamartz-general.php:351 includes/class-wp-checkout-vis-fields-woo.php:232
 msgid "Settings"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:218 admin/zamartz/class-wp-woo-main-zamartz-admin.php:218
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:220 admin/zamartz/class-wp-woo-main-zamartz-admin.php:220
 msgid "Status"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:232
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:234
 msgid "ZAMARTZ Network Admin"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:360 admin/zamartz/helper/trait-zamartz-general.php:839
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:362 admin/zamartz/helper/trait-zamartz-general.php:848
 msgid "There was a problem while updating the option data"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:420
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:422
 msgid "Share anonymous events for ZAMARTZ plugins."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:420
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:422
 msgid "WordPress does not give us meaningful info so please help."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:424
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:426
 msgid "Yes Share Anonymously"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:427
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:429
 msgid "No Thanks"
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:431 admin/zamartz/helper/trait-zamartz-html-template.php:785
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:433 admin/zamartz/helper/trait-zamartz-html-template.php:870
 msgid "Dismiss this notice."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:483
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:485
 msgid "That box cannot be closed."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:561
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:563
 msgid "Box closed."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:562
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:564
 msgid "The box could not be closed. Please try again."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:564
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:566
 msgid "The request could not be completed. Try again."
 msgstr ""
 
-#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:566
+#: admin/zamartz/class-wp-woo-main-zamartz-admin.php:568
 msgid "Error: One rule set must be active. If there are no rulesets deactivate section or set a rule that would not happen in normal use."
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:58
+#: admin/zamartz/class-zamartz-dashboard.php:61
 msgid "Manage Plugins"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:59
+#: admin/zamartz/class-zamartz-dashboard.php:62
 msgid "Click to see all My Plugins settings"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:68
+#: admin/zamartz/class-zamartz-dashboard.php:71
 msgid "My Plugins"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:79
+#: admin/zamartz/class-zamartz-dashboard.php:82
 msgid "My Paid Add-Ons"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:88
+#: admin/zamartz/class-zamartz-dashboard.php:91
 msgid "Manage Paid Add-Ons"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-dashboard.php:89
+#: admin/zamartz/class-zamartz-dashboard.php:92
 msgid "Click to see all My Paid Add-Ons settings"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-settings.php:54
+#: admin/zamartz/class-zamartz-settings.php:56
 msgid "General"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-settings.php:58 admin/zamartz/network/class-zamartz-network-settings.php:42
+#: admin/zamartz/class-zamartz-settings.php:60 admin/zamartz/network/class-zamartz-network-settings.php:44
 msgid "Plugins"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-settings.php:62 admin/zamartz/network/class-zamartz-network-settings.php:46
+#: admin/zamartz/class-zamartz-settings.php:64 admin/zamartz/network/class-zamartz-network-settings.php:48
 msgid "Paid Add-Ons"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:38
+#: admin/zamartz/class-zamartz-status.php:40
 msgid "ZAMARTZ Status"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:69
+#: admin/zamartz/class-zamartz-status.php:71
 msgid "Unknown"
 msgstr ""
 
 #. translators: 1: a plugin's folder name, 2: the version its copy announces.
-#: admin/zamartz/class-zamartz-status.php:77
+#: admin/zamartz/class-zamartz-status.php:79
 msgid "%1$s (announces %2$s)"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:81
+#: admin/zamartz/class-zamartz-status.php:83
 msgid "WordPress version"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:82
+#: admin/zamartz/class-zamartz-status.php:84
 msgid "PHP version"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:83
+#: admin/zamartz/class-zamartz-status.php:85
 msgid "WooCommerce version"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:83
+#: admin/zamartz/class-zamartz-status.php:85
 msgid "Not active"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:84
+#: admin/zamartz/class-zamartz-status.php:86
 msgid "ZAMARTZ admin version in use"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:85
+#: admin/zamartz/class-zamartz-status.php:87
 msgid "ZAMARTZ admin supplied by"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:86
+#: admin/zamartz/class-zamartz-status.php:88
 msgid "Other copies on this site"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:86
+#: admin/zamartz/class-zamartz-status.php:88
 msgid "None"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:87
+#: admin/zamartz/class-zamartz-status.php:89
 msgid "Sharing with zamartz.com"
 msgstr ""
 
-#: admin/zamartz/class-zamartz-status.php:104
+#: admin/zamartz/class-zamartz-status.php:106
 msgid "This site"
 msgstr ""
 
-#: admin/zamartz/helper/class-zamartz-settings-section.php:509
+#: admin/zamartz/helper/class-zamartz-settings-section.php:511
 msgid "You are not allowed to change these settings."
 msgstr ""
 
-#: admin/zamartz/helper/core-zamartz-functions.php:546
+#: admin/zamartz/helper/core-zamartz-functions.php:766
 msgid "Paid"
 msgstr ""
 
-#: admin/zamartz/helper/core-zamartz-functions.php:549
+#: admin/zamartz/helper/core-zamartz-functions.php:769
 msgid "Free"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:116
+#: admin/zamartz/helper/trait-zamartz-general.php:118
 msgid "This section is only active for PAID Add-Ons"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:118
+#: admin/zamartz/helper/trait-zamartz-general.php:120
 msgid "Does it look like something is missing? Maybe, but we offer benefits to anyone who has a paid version of our Plugins / Extensions / Add-ons or Themes. This includes removing ads and activating advanced features."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:119
+#: admin/zamartz/helper/trait-zamartz-general.php:121
 msgid "Buy Now"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:135
+#: admin/zamartz/helper/trait-zamartz-general.php:137
 msgid "Nothing to set here yet"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:137
+#: admin/zamartz/helper/trait-zamartz-general.php:139
 msgid "ZAMARTZ plugins add their settings to this tab when they are active."
 msgstr ""
 
 #. translators: %s: five star icons.
-#: admin/zamartz/helper/trait-zamartz-general.php:164
+#: admin/zamartz/helper/trait-zamartz-general.php:166
 msgid "If you like Zamartz leave us a %s review."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:166
+#: admin/zamartz/helper/trait-zamartz-general.php:168
 msgid "Thank you in advance! <br>This helps us improve our products and hopefully keep the prices low."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:167
+#: admin/zamartz/helper/trait-zamartz-general.php:169
 msgid "Review Now"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:200
+#: admin/zamartz/helper/trait-zamartz-general.php:202
 msgid "Redirecting!"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:263
+#: admin/zamartz/helper/trait-zamartz-general.php:265
 msgid "Active"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:267
+#: admin/zamartz/helper/trait-zamartz-general.php:269
 msgid "Buy full version"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:377
+#: admin/zamartz/helper/trait-zamartz-general.php:381
 msgid "Close the review request"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:397
+#: admin/zamartz/helper/trait-zamartz-general.php:398
 msgid "Close the paid add-ons notice"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:434
+#: admin/zamartz/helper/trait-zamartz-general.php:447
 msgid "News, offers and partner posts come from zamartz.com. They are not loaded until you allow it, so nothing is sent from this page."
 msgstr ""
 
 #. translators: %s: link to the General settings tab.
-#: admin/zamartz/helper/trait-zamartz-general.php:438
+#: admin/zamartz/helper/trait-zamartz-general.php:451
 msgid "To always show them, turn on sharing under %s."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:439
+#: admin/zamartz/helper/trait-zamartz-general.php:452
 msgid "Settings, General"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:448
+#: admin/zamartz/helper/trait-zamartz-general.php:459
 msgid "ZAMARTZ news and offers"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:451
+#: admin/zamartz/helper/trait-zamartz-general.php:462
 msgid "Load them now"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:583
+#: admin/zamartz/helper/trait-zamartz-general.php:592
 msgid "Status & Debug"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:604
+#: admin/zamartz/helper/trait-zamartz-general.php:613
 msgid "Authorization"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:675
+#: admin/zamartz/helper/trait-zamartz-general.php:684
 msgid "API Keys Used:"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:683
+#: admin/zamartz/helper/trait-zamartz-general.php:692
 msgid "API Keys Available:"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:691
+#: admin/zamartz/helper/trait-zamartz-general.php:700
 msgid "API Key Count Updated:"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:693
+#: admin/zamartz/helper/trait-zamartz-general.php:702
 msgid "Refresh the count of API keys"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:762
+#: admin/zamartz/helper/trait-zamartz-general.php:771
 msgid "These settings could not be saved: the plugin has no option prefix."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:886
+#: admin/zamartz/helper/trait-zamartz-general.php:895
 msgid "Thank you for your feedback!"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:888
+#: admin/zamartz/helper/trait-zamartz-general.php:897
 msgid "Feedback could not be submitted. Plugin deactivated."
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-general.php:891
+#: admin/zamartz/helper/trait-zamartz-general.php:900
 msgid "Thank you for using our plugin!"
 msgstr ""
 
 #. translators: %s: the title of the section being removed.
-#: admin/zamartz/helper/trait-zamartz-html-template.php:107
+#: admin/zamartz/helper/trait-zamartz-html-template.php:171
 msgid "Remove %s"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:160 admin/zamartz/helper/trait-zamartz-rss-methods.php:70
+#: admin/zamartz/helper/trait-zamartz-html-template.php:220 admin/zamartz/helper/trait-zamartz-rss-methods.php:72
 msgid "(opens in a new tab)"
 msgstr ""
 
 #. translators: 1: a field's name, 2: Y, Default or N.
-#: admin/zamartz/helper/trait-zamartz-html-template.php:628
+#: admin/zamartz/helper/trait-zamartz-html-template.php:730
 msgid "Require %1$s %2$s"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:631
+#: admin/zamartz/helper/trait-zamartz-html-template.php:733
 msgid "Require"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:635
+#: admin/zamartz/helper/trait-zamartz-html-template.php:737
 msgid "Default"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:859
+#: admin/zamartz/helper/trait-zamartz-html-template.php:943
 msgid "Show password"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:908
+#: admin/zamartz/helper/trait-zamartz-html-template.php:990
 msgid "Close this box"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1065
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1208
 msgid "ZAMARTZ settings"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1126
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1265
 msgid "I do not need this plugin any longer"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1126
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1265
 msgid "What changed?"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1127
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1266
 msgid "I found a plugin that better fulfills my needs"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1127
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1266
 msgid "What is the alternative plugin's name?"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1128
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1267
 msgid "I only needed this for a short time / temporary fix"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1128
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1267
 msgid "What was the temporary need?"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1129
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1268
 msgid "This plugin broke my site when activated"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1129
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1268
 msgid "What version of wordpress/other-plugins/themes are you using?"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1130
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1269
 msgid "The plugin stopped working at some point"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1130
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1269
 msgid "What did you do prior to it not working?"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1131
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1270
 msgid "Other (OR DO NOT SHARE)"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1138
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1277
 msgid "Close"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1139
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1278
 msgid "If you have a moment, please let us know why you are deactivating"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1162
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1301
 msgid "Submit & Deactivate"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-html-template.php:1165
+#: admin/zamartz/helper/trait-zamartz-html-template.php:1304
 msgid "Cancel"
 msgstr ""
 
 #. translators: %s: the title of a section, such as "Partners".
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:66
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:68
 msgid "All %s"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:417
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:419
 msgid "All advertisements"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:418
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:420
 msgid "All featured posts"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:419
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:421
 msgid "All partners"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:420
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:422
 msgid "All affiliates"
 msgstr ""
 
-#: admin/zamartz/helper/trait-zamartz-rss-methods.php:470
+#: admin/zamartz/helper/trait-zamartz-rss-methods.php:498
 msgid "Ads, Partners & Affiliates"
 msgstr ""
 
-#: admin/zamartz/network/class-zamartz-network-dashboard.php:51
+#: admin/zamartz/network/class-zamartz-network-dashboard.php:53
 msgid "Manage Add-ons"
 msgstr ""
 
-#: admin/zamartz/network/class-zamartz-network-dashboard.php:52
+#: admin/zamartz/network/class-zamartz-network-dashboard.php:54
 msgid "Click to see all add-on settings"
 msgstr ""
 
-#: admin/zamartz/network/class-zamartz-network-dashboard.php:58
+#: admin/zamartz/network/class-zamartz-network-dashboard.php:60
 msgid "My Add-ons"
 msgstr ""
 
-#: admin/zamartz/network/class-zamartz-network-dashboard.php:91
+#: admin/zamartz/network/class-zamartz-network-dashboard.php:109
 msgid "Site with Active Add-ons"
 msgstr ""
 
-#: admin/zamartz/network/class-zamartz-network-dashboard.php:116
+#: admin/zamartz/network/class-zamartz-network-dashboard.php:132
 msgid "Site Settings"
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:44
+#: admin/zamartz/settings/class-zamartz-settings-general.php:46
 msgid "ZAMARTZ General Settings"
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:45
+#: admin/zamartz/settings/class-zamartz-settings-general.php:47
 msgid "This section covers general settings for ZAMARTZ settings that are more global in nature."
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:90
+#: admin/zamartz/settings/class-zamartz-settings-general.php:92
 msgid "Functionality"
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:96
+#: admin/zamartz/settings/class-zamartz-settings-general.php:98
 msgid "Send Anonymous Activate, Deactivate, Uninstall Event Track"
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:97
+#: admin/zamartz/settings/class-zamartz-settings-general.php:99
 msgid "When on, ZAMARTZ plugins send zamartz.com an anonymous event when they are activated, deactivated or uninstalled, and the ZAMARTZ dashboard loads news and offers from zamartz.com. When off, nothing is sent and nothing is loaded from zamartz.com."
 msgstr ""
 
-#: admin/zamartz/settings/class-zamartz-settings-general.php:133
+#: admin/zamartz/settings/class-zamartz-settings-general.php:135
 msgid "ZAMARTZ Settings"
 msgstr ""
 
@@ -805,98 +805,98 @@ msgid "Coupon is applied"
 msgstr ""
 
 #. translators: 1: this plugin's name, 2: link to WooCommerce.
-#: includes/class-wp-checkout-vis-fields-woo.php:282
+#: includes/class-wp-checkout-vis-fields-woo.php:315
 msgid "%1$s needs %2$s to be installed and active."
 msgstr ""
 
 #. translators: %s: this plugin's name.
-#: includes/class-wp-checkout-vis-fields-woo.php:290
+#: includes/class-wp-checkout-vis-fields-woo.php:325
 msgid "The older WooCommerce Hide Billing Fields plugin is active. Deactivate it to use %s."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:242
+#: public/class-woo-checkout-vis-fields-blocks.php:243
 msgid "The address fields hidden on the Checkout block, by address form."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:248
+#: public/class-woo-checkout-vis-fields-blocks.php:249
 msgid "Other parts of the Checkout block that are hidden, as CSS selectors."
 msgstr ""
 
 #. translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code".
-#: public/class-woo-checkout-vis-fields-blocks.php:764
+#: public/class-woo-checkout-vis-fields-blocks.php:771
 msgid "No longer needed: %s."
 msgstr ""
 
 #. translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code".
-#: public/class-woo-checkout-vis-fields-blocks.php:766
+#: public/class-woo-checkout-vis-fields-blocks.php:773
 msgid "Needed again: %s."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:767
+#: public/class-woo-checkout-vis-fields-blocks.php:774
 msgctxt "between the names of a list of checkout fields"
 msgid ", "
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:789 public/class-woo-checkout-vis-fields-blocks.php:910
+#: public/class-woo-checkout-vis-fields-blocks.php:810 public/class-woo-checkout-vis-fields-blocks.php:918
 msgid "first name"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:790 public/class-woo-checkout-vis-fields-blocks.php:911
+#: public/class-woo-checkout-vis-fields-blocks.php:811 public/class-woo-checkout-vis-fields-blocks.php:919
 msgid "last name"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:791 public/class-woo-checkout-vis-fields-blocks.php:914
+#: public/class-woo-checkout-vis-fields-blocks.php:812 public/class-woo-checkout-vis-fields-blocks.php:922
 msgid "company"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:792 public/class-woo-checkout-vis-fields-blocks.php:915
+#: public/class-woo-checkout-vis-fields-blocks.php:813 public/class-woo-checkout-vis-fields-blocks.php:923
 msgid "address line 1"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:793 public/class-woo-checkout-vis-fields-blocks.php:916
+#: public/class-woo-checkout-vis-fields-blocks.php:814 public/class-woo-checkout-vis-fields-blocks.php:924
 msgid "address line 2"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:794 public/class-woo-checkout-vis-fields-blocks.php:919
+#: public/class-woo-checkout-vis-fields-blocks.php:815 public/class-woo-checkout-vis-fields-blocks.php:927
 msgid "city"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:795 public/class-woo-checkout-vis-fields-blocks.php:918
+#: public/class-woo-checkout-vis-fields-blocks.php:816 public/class-woo-checkout-vis-fields-blocks.php:926
 msgid "state or region"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:796 public/class-woo-checkout-vis-fields-blocks.php:920
+#: public/class-woo-checkout-vis-fields-blocks.php:817 public/class-woo-checkout-vis-fields-blocks.php:928
 msgid "postal code"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:797 public/class-woo-checkout-vis-fields-blocks.php:913
+#: public/class-woo-checkout-vis-fields-blocks.php:818 public/class-woo-checkout-vis-fields-blocks.php:921
 msgid "phone number"
 msgstr ""
 
 #. translators: %s: a field's name, such as "last name".
-#: public/class-woo-checkout-vis-fields-blocks.php:802
+#: public/class-woo-checkout-vis-fields-blocks.php:823
 msgid "Billing %s"
 msgstr ""
 
 #. translators: %s: a field's name, such as "last name".
-#: public/class-woo-checkout-vis-fields-blocks.php:804
+#: public/class-woo-checkout-vis-fields-blocks.php:825
 msgid "Shipping %s"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:912
+#: public/class-woo-checkout-vis-fields-blocks.php:920
 msgid "email address"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:917
+#: public/class-woo-checkout-vis-fields-blocks.php:925
 msgid "country"
 msgstr ""
 
 #. translators: %s: a field's name, such as "company".
-#: public/class-woo-checkout-vis-fields-blocks.php:925
+#: public/class-woo-checkout-vis-fields-blocks.php:933
 msgid "Shipping %s is a required field."
 msgstr ""
 
 #. translators: %s: a field's name, such as "company".
-#: public/class-woo-checkout-vis-fields-blocks.php:928
+#: public/class-woo-checkout-vis-fields-blocks.php:936
 msgid "Billing %s is a required field."
 msgstr ""

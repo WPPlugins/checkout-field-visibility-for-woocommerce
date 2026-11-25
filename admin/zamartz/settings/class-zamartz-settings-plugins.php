@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The class is responsible for adding sections inside the Zamartz admin settings, Plugins tab.
  *

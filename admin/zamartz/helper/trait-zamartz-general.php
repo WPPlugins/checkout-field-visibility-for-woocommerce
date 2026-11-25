@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Common functionality utilized in multiple class files. 
  * 
@@ -322,23 +324,24 @@ trait Zamartz_General
         //Run foreach based on page settings to generate relevant fields
         foreach ($settings as $page_settings) {
             $page_structure[$i] = isset($page_settings['page_structure']) ? $page_settings['page_structure'] : array();
-            ob_start();
-            if (!empty($page_settings['column_array']) && is_array($page_settings['column_array'])) {
-                foreach ($page_settings['column_array'] as $accordion_data) {
-                    $accordion_settings = isset($accordion_data['accordion_settings']) ? $accordion_data['accordion_settings'] : array();
-                    $table_section_array = isset($accordion_data['table_section_array']) ? $accordion_data['table_section_array'] : array();
-                    $table_params = isset($accordion_data['table_params']) ? $accordion_data['table_params'] : array();
+            //Printed in place when the column is drawn (since 2.4.3), so every value is escaped where it is printed
+            $page_structure[$i]['content'] = function () use ($page_settings) {
+                if (!empty($page_settings['column_array']) && is_array($page_settings['column_array'])) {
+                    foreach ($page_settings['column_array'] as $accordion_data) {
+                        $accordion_settings = isset($accordion_data['accordion_settings']) ? $accordion_data['accordion_settings'] : array();
+                        $table_section_array = isset($accordion_data['table_section_array']) ? $accordion_data['table_section_array'] : array();
+                        $table_params = isset($accordion_data['table_params']) ? $accordion_data['table_params'] : array();
+                        $this->generate_accordion_html($accordion_settings, $table_section_array, $table_params);
+                    }
+                } elseif (!empty($page_settings['row_field_settings']) && $page_settings['row_field_settings'] != '') {
+                    $this->get_field_settings($page_settings['row_field_settings']);
+                } else {
+                    $accordion_settings = isset($page_settings['accordion_settings']) ? $page_settings['accordion_settings'] : array();
+                    $table_section_array = isset($page_settings['table_section_array']) ? $page_settings['table_section_array'] : array();
+                    $table_params = isset($page_settings['table_params']) ? $page_settings['table_params'] : array();
                     $this->generate_accordion_html($accordion_settings, $table_section_array, $table_params);
                 }
-            } elseif (!empty($page_settings['row_field_settings']) && $page_settings['row_field_settings'] != '') {
-                $this->get_field_settings($page_settings['row_field_settings']);
-            } else {
-                $accordion_settings = isset($page_settings['accordion_settings']) ? $page_settings['accordion_settings'] : array();
-                $table_section_array = isset($page_settings['table_section_array']) ? $page_settings['table_section_array'] : array();
-                $table_params = isset($page_settings['table_params']) ? $page_settings['table_params'] : array();
-                $this->generate_accordion_html($accordion_settings, $table_section_array, $table_params);
-            }
-            $page_structure[$i]['content'] = ob_get_clean();
+            };
             $i++;
         }
 
@@ -369,37 +372,34 @@ trait Zamartz_General
      */
     public function render_dashboard_ad_column($is_remove_ads, $page_structure, $page_content = '')
     {
-        //Review notice box, until this user closes it
-        $second_column = '';
-        if (!is_zamartz_dashboard_box_dismissed('review')) {
-            $settings = $this->get_zamartz_review_notice_box_settings();
-            $settings['option_settings']['dismiss_key'] = 'review';
-            $settings['option_settings']['dismiss_label'] = __('Close the review request', 'checkout-field-visibility-for-woocommerce');
-            ob_start();
-            $this->get_field_settings($settings);
-            $second_column = ob_get_clean();
-        }
-
-
-        //News and offers from zamartz.com: only with the site's consent, or when this user asks for them
-        if ($is_remove_ads !== true) {
-            if (is_zamartz_outside_content_allowed()) {
-                $this->set_ads_feed_url();
-                $second_column .= $this->rss_feed_setup();
-            } else {
-                $second_column .= $this->get_outside_content_prompt_html();
-            }
-
-            //Paid addons notice box, until this user closes it
-            if (!is_zamartz_dashboard_box_dismissed('paid_addons')) {
-                $settings = $this->get_paid_addons_notice_box_settings();
-                $settings['option_settings']['dismiss_key'] = 'paid_addons';
-                $settings['option_settings']['dismiss_label'] = __('Close the paid add-ons notice', 'checkout-field-visibility-for-woocommerce');
-                ob_start();
+        //Printed in place when the column is drawn (since 2.4.3), so every value is escaped where it is printed
+        $second_column = function () use ($is_remove_ads) {
+            //Review notice box, until this user closes it
+            if (!is_zamartz_dashboard_box_dismissed('review')) {
+                $settings = $this->get_zamartz_review_notice_box_settings();
+                $settings['option_settings']['dismiss_key'] = 'review';
+                $settings['option_settings']['dismiss_label'] = __('Close the review request', 'checkout-field-visibility-for-woocommerce');
                 $this->get_field_settings($settings);
-                $second_column .= ob_get_clean();
             }
-        }
+
+            //News and offers from zamartz.com: only with the site's consent, or when this user asks for them
+            if ($is_remove_ads !== true) {
+                if (is_zamartz_outside_content_allowed()) {
+                    $this->set_ads_feed_url();
+                    $this->print_rss_feed();
+                } else {
+                    $this->get_field_settings($this->get_outside_content_prompt_settings());
+                }
+
+                //Paid addons notice box, until this user closes it
+                if (!is_zamartz_dashboard_box_dismissed('paid_addons')) {
+                    $settings = $this->get_paid_addons_notice_box_settings();
+                    $settings['option_settings']['dismiss_key'] = 'paid_addons';
+                    $settings['option_settings']['dismiss_label'] = __('Close the paid add-ons notice', 'checkout-field-visibility-for-woocommerce');
+                    $this->get_field_settings($settings);
+                }
+            }
+        };
 
         //Define second column
         $page_structure[] = array(
@@ -426,6 +426,19 @@ trait Zamartz_General
      */
     public function get_outside_content_prompt_html()
     {
+        ob_start();
+        $this->get_field_settings($this->get_outside_content_prompt_settings());
+        return ob_get_clean();
+    }
+
+    /**
+     * The settings of the box get_outside_content_prompt_html() draws, for get_field_settings().
+     *
+     * @since   2.4.3
+     * @return  array
+     */
+    public function get_outside_content_prompt_settings()
+    {
         $page_slug = is_network_admin() ? 'zamartz-network-admin' : 'zamartz-admin';
         $page_address = is_network_admin() ? network_admin_url('admin.php?page=' . $page_slug) : admin_url('admin.php?page=' . $page_slug);
         $load_address = $page_address . '&zamartz_load_outside_content=' . rawurlencode(wp_create_nonce('zamartz-load-outside-content'));
@@ -440,9 +453,7 @@ trait Zamartz_General
             );
         }
 
-        ob_start();
-        $this->get_field_settings(
-            array(
+        return array(
                 'type' => 'notice_box',
                 'option_settings' => array(
                     'title' => __('ZAMARTZ news and offers', 'checkout-field-visibility-for-woocommerce'),
@@ -452,9 +463,7 @@ trait Zamartz_General
                     'btn_link' => $load_address,
                     'btn_class' => 'zamartz-load-outside-content',
                 )
-            )
         );
-        return ob_get_clean();
     }
 
     /**

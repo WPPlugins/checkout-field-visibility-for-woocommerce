@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * The network admin settings specific functionality of the plugin. 
  * The admin-specific functionality of the plugin.

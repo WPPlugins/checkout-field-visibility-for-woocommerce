@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * One settings section, defined once, shown on two screens, saved by one handler.
  *
@@ -607,15 +609,16 @@ if (!class_exists('Zamartz_Settings_Section')) {
             $page_structure = array();
             foreach ($this->get_section_page_settings() as $page_settings) {
                 $structure = isset($page_settings['page_structure']) ? $page_settings['page_structure'] : array();
-                ob_start();
-                if (!empty($page_settings['column_array'])) {
-                    foreach ($page_settings['column_array'] as $accordion_data) {
-                        $this->generate_accordion_html($accordion_data['accordion_settings'], $accordion_data['table_section_array'], $accordion_data['table_params']);
+                //Printed in place when the column is drawn (since 2.4.3), so every value is escaped where it is printed
+                $structure['content'] = function () use ($page_settings) {
+                    if (!empty($page_settings['column_array'])) {
+                        foreach ($page_settings['column_array'] as $accordion_data) {
+                            $this->generate_accordion_html($accordion_data['accordion_settings'], $accordion_data['table_section_array'], $accordion_data['table_params']);
+                        }
+                    } else {
+                        $this->generate_accordion_html($page_settings['accordion_settings'], $page_settings['table_section_array'], isset($page_settings['table_params']) ? $page_settings['table_params'] : array());
                     }
-                } else {
-                    $this->generate_accordion_html($page_settings['accordion_settings'], $page_settings['table_section_array'], isset($page_settings['table_params']) ? $page_settings['table_params'] : array());
-                }
-                $structure['content'] = ob_get_clean();
+                };
                 $page_structure[] = $structure;
             }
 

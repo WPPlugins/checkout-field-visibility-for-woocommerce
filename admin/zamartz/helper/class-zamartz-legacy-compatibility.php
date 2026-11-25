@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Legacy compatibility: what the shared admin still does for Zamartz plugins released before 2.4.0.
  *

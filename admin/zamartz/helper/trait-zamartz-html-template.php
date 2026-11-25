@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Generates the HTML template and utilized in multiple class files. 
  * 
@@ -23,13 +25,13 @@ trait Zamartz_HTML_Template
      * @param	array	$page_structure		Defined 'div' structure of the current page
      * @param	array	$page_content		Optional 'title' and 'description' shown above the columns
      */
-    public function generate_column_html($page_structure, $page_content = '')
+    private function draw_generate_column_html($page_structure, $page_content = '')
     {
         if (isset($page_content['title']) && !empty($page_content['title'])) {
-            echo '<h2>' . zamartz_kses_admin_html($page_content['title']) . '</h2>';
+            echo '<h2>' . wp_kses(get_zamartz_scalar_text($page_content['title']), get_zamartz_allowed_plugin_html()) . '</h2>';
         }
         if (isset($page_content['description']) && !empty($page_content['description'])) {
-            echo '<p>' . zamartz_kses_admin_html($page_content['description']) . '</p>';
+            echo '<p>' . wp_kses(get_zamartz_scalar_text($page_content['description']), get_zamartz_allowed_plugin_html()) . '</p>';
         }
 
         echo '<div class="zamartz-columns">';
@@ -42,11 +44,76 @@ trait Zamartz_HTML_Template
                 $class[] = 'zamartz-col-mobile-' . sanitize_html_class($data['mobile_span']);
             }
             echo '<div class="' . esc_attr(implode(' ', $class)) . '">';
-            // Built by this trait's own methods, which escape as they build.
-            echo isset($data['content']) ? $data['content'] : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            if (isset($data['content'])) {
+                $this->print_column_content($data['content']);
+            }
             echo '</div>';
         }
         echo '</div><!-- /.zamartz-columns -->';
+    }
+
+    /**
+     * Print a column's content (see generate_column_html()).
+     *
+     * Since 2.4.3 the content may be a callable (a closure, or array( $object,
+     * 'method' )) that prints the column itself; the shared admin's own
+     * screens pass one, so everything they print is escaped where it is
+     * printed. A string is markup a plugin built itself, printed through
+     * the shared allow-list (see print_plugin_built_markup()). A string is
+     * never called, even when it names a function.
+     *
+     * @since	2.4.3
+     * @param	callable|string	$content	The column's content.
+     */
+    public function print_column_content($content)
+    {
+        if ((is_object($content) || is_array($content)) && is_callable($content)) {
+            call_user_func($content);
+            return;
+        }
+        if (is_scalar($content)) {
+            $this->print_plugin_built_markup((string) $content);
+        }
+    }
+
+    /**
+     * Print markup that a plugin built itself and handed over as a finished string.
+     *
+     * A column's string 'content' and a field's string 'additional_content'.
+     * Before 2.4.3 it was printed as given; since 2.4.3 it goes through
+     * wp_kses() with get_zamartz_allowed_plugin_html( 'markup' ), which
+     * carries everything the Zamartz plugins pass today (whole rendered
+     * forms, Chart Blocks' SVG previews with their colors, a style element;
+     * tests/php/kses/plugin-content-survives-kses.php). Anything else (a
+     * script, a template element) is removed: pass a callable instead, to
+     * print it from the plugin's own code, or extend the list with the
+     * zamartz_admin_allowed_html filter.
+     *
+     * @since	2.4.3
+     * @param	string	$markup	The plugin's markup, escaped by the plugin.
+     */
+    private function print_plugin_built_markup($markup)
+    {
+        echo wp_kses($markup, get_zamartz_allowed_plugin_html('markup'));
+    }
+
+    /**
+     * Print form_section_data as data attributes, each value escaped where it is printed.
+     *
+     * The same attributes as get_data_attributes_html(), for printing in place.
+     *
+     * @since	2.4.3
+     * @param	array	$form_section_data	Attribute name (without "data-") => value.
+     */
+    public function print_data_attributes($form_section_data)
+    {
+        foreach ((array) $form_section_data as $attribute_name => $attribute_value) {
+            $attribute_name = preg_replace('/[^a-z0-9_-]/i', '', (string) $attribute_name);
+            if ($attribute_name === '' || !is_scalar($attribute_value)) {
+                continue;
+            }
+            echo ' data-' . esc_attr($attribute_name) . '="' . esc_attr($attribute_value) . '"';
+        }
     }
 
     /**
@@ -77,30 +144,27 @@ trait Zamartz_HTML_Template
      * @param 	array	$table_section_array	Generate respective table inside the accordion
      * @param 	array	$table_params			Added information for the table that is generating
      */
-    public function generate_accordion_html($accordion_settings, $table_section_array = array(), $table_params = array())
+    private function draw_generate_accordion_html($accordion_settings, $table_section_array = array(), $table_params = array())
     {
         $accordion_type = isset($accordion_settings['type']) ? $accordion_settings['type'] : '';
         $accordion_class = isset($accordion_settings['accordion_class']) ? (string) $accordion_settings['accordion_class'] : '';
         $form_section_data = isset($accordion_settings['form_section_data']) && is_array($accordion_settings['form_section_data']) ? $accordion_settings['form_section_data'] : array();
         $accordion_title = isset($accordion_settings['title']) ? $accordion_settings['title'] : '';
-        $aria_expanded = ' aria-expanded="true"';
 
         if ($accordion_type == 'form_table') {
             $loop = isset($accordion_settings['accordion_loop']) ? $accordion_settings['accordion_loop'] : 1;
-            if ($loop > 1) {
-                $style = ' style="display: none;"';
-                $closed = ' closed';
-                $aria_expanded = ' aria-expanded="false"';
-            } else {
-                $style = '';
-                $closed = '';
-            }
+            $is_closed = $loop > 1;
             $is_delete = isset($accordion_settings['is_delete']) ? $accordion_settings['is_delete'] : false;
 
+            echo '<div class="' . esc_attr(($is_delete ? 'zamartz-accordion-delete ' : 'zamartz-accordion-simple ') . $accordion_class) . '">
+					<div class="zamartz-form-section"';
+            $this->print_data_attributes($form_section_data);
+            echo '>
+						<p class="zamartz-panel-header">
+							';
             if ($is_delete) {
-                $class = 'zamartz-accordion-delete ';
-                $toggle_indicator = '<button type="button" class="zamartz-toggle-indicator' . $closed . '"' . $aria_expanded . '>
-										' . zamartz_kses_admin_html($accordion_title) . '
+                echo '<button type="button" class="zamartz-toggle-indicator' . ($is_closed ? ' closed' : '') . '"' . ($is_closed ? ' aria-expanded="false"' : ' aria-expanded="true"') . '>
+										' . wp_kses(get_zamartz_scalar_text($accordion_title), get_zamartz_allowed_plugin_html()) . '
 									</button>
 									<button aria-label="' . esc_attr(
                     /* translators: %s: the title of the section being removed. */
@@ -108,16 +172,11 @@ trait Zamartz_HTML_Template
                 ) . '" type="button" class="zamartz-delete-accordion"></button>
                                     ';
             } else {
-                $class = 'zamartz-accordion-simple ';
-                $toggle_indicator = '<button type="button" class="zamartz-toggle-indicator' . $closed . '"' . $aria_expanded . '>' . zamartz_kses_admin_html($accordion_title) . '</button>';
+                echo '<button type="button" class="zamartz-toggle-indicator' . ($is_closed ? ' closed' : '') . '"' . ($is_closed ? ' aria-expanded="false"' : ' aria-expanded="true"') . '>' . wp_kses(get_zamartz_scalar_text($accordion_title), get_zamartz_allowed_plugin_html()) . '</button>';
             }
-
-            echo '<div class="' . esc_attr($class . $accordion_class) . '">
-					<div class="zamartz-form-section"' . $this->get_data_attributes_html($form_section_data) . '>
-						<p class="zamartz-panel-header">
-							' . $toggle_indicator . '
+            echo '
 						</p>
-						<div class="zamartz-form-table"' . $style . '>';
+						<div class="zamartz-form-table"' . ($is_closed ? ' style="display: none;"' : '') . '>';
             $this->generate_form_table_html($table_section_array, $table_params);
             echo '</div>
 				</div>
@@ -129,52 +188,76 @@ trait Zamartz_HTML_Template
         $row_data = isset($table_section_array['row_data']) && is_array($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
         $row_footer = isset($table_section_array['row_footer']) && is_array($table_section_array['row_footer']) ? $table_section_array['row_footer'] : array();
 
-        $row_html = '';
-        foreach ($row_data as $table_row) {
-            $row_id = (isset($table_row['row_id']) && !empty($table_row['row_id'])) ? ' id="' . esc_attr($table_row['row_id']) . '"' : '';
-            $row_class = (isset($table_row['row_class']) && !empty($table_row['row_class'])) ? ' class="' . esc_attr($table_row['row_class']) . '"' : '';
-            $col_span = isset($table_row['col_span']) ? ' colspan="' . absint($table_row['col_span']) . '"' : '';
-            $tabindex = isset($table_row['tabindex']) ? ' tabindex="' . intval($table_row['tabindex']) . '"' : '';
-            $row_html .= '<tr valign="top"' . $row_id . $row_class . '>';
-            foreach ((isset($table_row['data']) ? (array) $table_row['data'] : array()) as $table_data) {
-                $row_html .= '<td' . $col_span . $tabindex . '>' . zamartz_kses_admin_html($table_data) . '</td>';
-            }
-            $row_html .= '</tr>';
-        }
-
         $is_link = (isset($row_footer['is_link']) && $row_footer['is_link'] !== false) ? $row_footer['is_link'] : false;
         $is_button = (isset($row_footer['is_button']) && $row_footer['is_button'] !== false) ? $row_footer['is_button'] : false;
 
         if ($accordion_type == 'save_footer') {
             $has_ajax_action = !empty($table_section_array['has_ajax_action']);
-            $this->generate_rail_html($accordion_settings, $row_html, $is_link, $is_button, $nonce, $has_ajax_action);
+            //The rows are passed as data (since 2.4.3), so the rail prints each cell escaped
+            $this->generate_rail_html($accordion_settings, $row_data, $is_link, $is_button, $nonce, $has_ajax_action);
             return;
         }
+
+        echo '<div class="' . esc_attr(trim('zamartz-accordion-simple ' . $accordion_class)) . '">
+					<div class="zamartz-form-section"';
+        $this->print_data_attributes($form_section_data);
+        echo '>
+						<p class="zamartz-panel-header">
+							<button type="button" class="zamartz-toggle-indicator" aria-expanded="true">' . wp_kses(get_zamartz_scalar_text($accordion_title), get_zamartz_allowed_plugin_html()) . '</button>
+						</p>
+						<div class="zamartz-form-table">
+							<table class="form-table">
+								<tbody>
+									';
+        $this->print_table_rows($row_data);
 
         if (!empty($row_footer) && is_array($is_link) && !empty($is_link)) {
             $link = isset($is_link['link']) ? $is_link['link'] : '';
             $link_title = isset($is_link['title']) ? $is_link['title'] : '';
             //"alt" is not an attribute of a link; it was meant as the link's description
-            $link_description = isset($is_link['alt']) && $is_link['alt'] !== '' ? ' title="' . esc_attr($is_link['alt']) . '"' : '';
-            $row_html .= '<tr class="zamartz-accordion-footer-link"><td colspan="2">';
-            $row_html .= '<a' . $link_description . ' target="_blank" href="' . get_zamartz_admin_link_address($link) . '">' . zamartz_kses_admin_html($link_title) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text">' . esc_html__('(opens in a new tab)', 'checkout-field-visibility-for-woocommerce') . '</span></a>';
-            $row_html .= '</td></tr>';
+            $has_link_description = isset($is_link['alt']) && $is_link['alt'] !== '';
+            echo '<tr class="zamartz-accordion-footer-link"><td colspan="2">';
+            echo '<a' . ($has_link_description ? ' title="' . esc_attr($is_link['alt']) . '"' : '') . ' target="_blank" href="' . esc_url(get_zamartz_admin_link_url($link)) . '">' . wp_kses(get_zamartz_scalar_text($link_title), get_zamartz_allowed_plugin_html()) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text">' . esc_html__('(opens in a new tab)', 'checkout-field-visibility-for-woocommerce') . '</span></a>';
+            echo '</td></tr>';
         }
 
-        echo '<div class="' . esc_attr(trim('zamartz-accordion-simple ' . $accordion_class)) . '">
-					<div class="zamartz-form-section"' . $this->get_data_attributes_html($form_section_data) . '>
-						<p class="zamartz-panel-header">
-							<button type="button" class="zamartz-toggle-indicator"' . $aria_expanded . '>' . zamartz_kses_admin_html($accordion_title) . '</button>
-						</p>
-						<div class="zamartz-form-table">
-							<table class="form-table">
-								<tbody>
-									' . $row_html . '
+        echo '
 								</tbody>
 							</table>
 						</div>
 					</div>
 				</div>';
+    }
+
+    /**
+     * Print the rows of an accordion's table: each cell through the shared allow-list.
+     *
+     * @since	2.4.3
+     * @param	array	$row_data	Rows, each with 'data' (the cells) and optionally 'row_id', 'row_class', 'col_span', 'tabindex'.
+     */
+    private function draw_print_table_rows($row_data)
+    {
+        foreach ((array) $row_data as $table_row) {
+            echo '<tr valign="top"';
+            if (isset($table_row['row_id']) && !empty($table_row['row_id'])) {
+                echo ' id="' . esc_attr($table_row['row_id']) . '"';
+            }
+            if (isset($table_row['row_class']) && !empty($table_row['row_class'])) {
+                echo ' class="' . esc_attr($table_row['row_class']) . '"';
+            }
+            echo '>';
+            foreach ((isset($table_row['data']) ? (array) $table_row['data'] : array()) as $table_data) {
+                echo '<td';
+                if (isset($table_row['col_span'])) {
+                    echo ' colspan="' . absint($table_row['col_span']) . '"';
+                }
+                if (isset($table_row['tabindex'])) {
+                    echo ' tabindex="' . intval($table_row['tabindex']) . '"';
+                }
+                echo '>' . wp_kses(get_zamartz_scalar_text($table_data), get_zamartz_allowed_plugin_html()) . '</td>';
+            }
+            echo '</tr>';
+        }
     }
 
     /**
@@ -194,35 +277,57 @@ trait Zamartz_HTML_Template
      *
      * @since	2.4.0
      * @param	array			$accordion_settings		The accordion settings (title, accordion_class, form_section_data).
-     * @param	string			$row_html				The rows, already escaped.
+     * @param	array|string	$row_html				The rows as data, as in a table_section_array's row_data (since 2.4.3, printed cell by cell), or, from older callers, the rows' HTML (printed through the shared allow-list).
      * @param	array|false		$footer_link			Optional link on the left of the footer.
      * @param	array|false		$save_button			The save button.
      * @param	string			$nonce					The nonce field.
      * @param	bool			$has_ajax_action		Whether the screen has an Ajax action without a Save button (since 2.4.1).
      */
-    public function generate_rail_html($accordion_settings, $row_html, $footer_link, $save_button, $nonce, $has_ajax_action = false)
+    private function draw_generate_rail_html($accordion_settings, $row_html, $footer_link, $save_button, $nonce, $has_ajax_action = false)
     {
         $accordion_class = isset($accordion_settings['accordion_class']) ? (string) $accordion_settings['accordion_class'] : '';
         $form_section_data = isset($accordion_settings['form_section_data']) && is_array($accordion_settings['form_section_data']) ? $accordion_settings['form_section_data'] : array();
         $title = isset($accordion_settings['title']) ? $accordion_settings['title'] : '';
+        $has_rail_top = isset($form_section_data['custom-affix-height']) && is_numeric($form_section_data['custom-affix-height']);
+        $has_footer_link = is_array($footer_link) && !empty($footer_link);
+        $has_save_button = is_array($save_button) && !empty($save_button);
+        $has_rows = is_array($row_html) ? !empty($row_html) : (is_string($row_html) && $row_html !== '');
 
-        $rail_style = '';
-        if (isset($form_section_data['custom-affix-height']) && is_numeric($form_section_data['custom-affix-height'])) {
-            $rail_style = ' style="--zamartz-rail-top: ' . absint($form_section_data['custom-affix-height']) . 'px;"';
-        }
-
-        $footer_html = '';
-        if (is_array($footer_link) && !empty($footer_link)) {
-            $link_id = isset($footer_link['id']) && !empty($footer_link['id']) ? ' id="' . esc_attr($footer_link['id']) . '"' : '';
-            $link_class = isset($footer_link['class']) && !empty($footer_link['class']) ? ' class="' . esc_attr($footer_link['class']) . '"' : '';
-            $link_address = get_zamartz_admin_link_address(isset($footer_link['link']) ? $footer_link['link'] : '');
-            $link_role = $link_address === '#' ? ' role="button"' : '';
-            $footer_html .= '<p class="publishing-settings zamartz-rail-link">';
-            $footer_html .= '<a' . $link_id . $link_class . $link_role . ' href="' . $link_address . '">' . zamartz_kses_admin_html(isset($footer_link['title']) ? $footer_link['title'] : '') . '</a>';
-            if (isset($footer_link['is_spinner_dashicon']) && $footer_link['is_spinner_dashicon'] === true) {
-                $footer_html .= '<span class="dashicons dashicons-update spin" style="display: none;" aria-hidden="true"></span>';
+        echo '<div class="' . esc_attr(trim('zamartz-accordion-simple zamartz-rail ' . $accordion_class)) . '"' . ($has_rail_top ? ' style="--zamartz-rail-top: ' . absint($form_section_data['custom-affix-height']) . 'px;"' : '') . '>
+					<div class="zamartz-form-section zamartz-rail-panel"';
+        $this->print_data_attributes($form_section_data);
+        echo '>
+						<p class="zamartz-panel-header">
+							<button type="button" class="zamartz-toggle-indicator" aria-expanded="true">' . wp_kses(get_zamartz_scalar_text($title), get_zamartz_allowed_plugin_html()) . '</button>
+						</p>
+						<div class="zamartz-form-table zamartz-rail-body">';
+        if ($has_rows) {
+            echo '<table class="form-table zamartz-rail-table"><tbody>';
+            if (is_array($row_html)) {
+                $this->print_table_rows($row_html);
+            } else {
+                echo wp_kses($row_html, get_zamartz_allowed_plugin_html());
             }
-            $footer_html .= '</p>';
+            echo '</tbody></table>';
+        }
+        if ($has_footer_link || $has_save_button) {
+            echo '<div class="zamartz-rail-footer">';
+        }
+        if ($has_footer_link) {
+            $link_address = get_zamartz_admin_link_url(isset($footer_link['link']) ? $footer_link['link'] : '');
+            echo '<p class="publishing-settings zamartz-rail-link">';
+            echo '<a';
+            if (isset($footer_link['id']) && !empty($footer_link['id'])) {
+                echo ' id="' . esc_attr($footer_link['id']) . '"';
+            }
+            if (isset($footer_link['class']) && !empty($footer_link['class'])) {
+                echo ' class="' . esc_attr($footer_link['class']) . '"';
+            }
+            echo ($link_address === '#' ? ' role="button"' : '') . ' href="' . esc_url($link_address) . '">' . wp_kses(get_zamartz_scalar_text(isset($footer_link['title']) ? $footer_link['title'] : ''), get_zamartz_allowed_plugin_html()) . '</a>';
+            if (isset($footer_link['is_spinner_dashicon']) && $footer_link['is_spinner_dashicon'] === true) {
+                echo '<span class="dashicons dashicons-update spin" style="display: none;" aria-hidden="true"></span>';
+            }
+            echo '</p>';
             /*
              * Since 2.4.2 the "Status & Debug" answer is drawn here, beside the
              * link, instead of in #zamartz-message at the top of the page. The
@@ -231,21 +336,23 @@ trait Zamartz_HTML_Template
              * itself when an older template did not print it.
              */
             if (isset($footer_link['id']) && $footer_link['id'] === 'zamartz-status-debug') {
-                $footer_html .= '<div class="zamartz-status-debug-answer" role="status" aria-live="polite" tabindex="-1"></div>';
+                echo '<div class="zamartz-status-debug-answer" role="status" aria-live="polite" tabindex="-1"></div>';
             }
         }
-        if (is_array($save_button) && !empty($save_button)) {
+        if ($has_save_button) {
             $name = isset($save_button['name']) ? $save_button['name'] : '';
             $type = isset($save_button['type']) ? $save_button['type'] : 'submit';
             $class = isset($save_button['class']) ? $save_button['class'] : '';
             $value = isset($save_button['value']) ? $save_button['value'] : '';
-            $action = isset($save_button['action']) ? ' data-action="' . esc_attr($save_button['action']) . '"' : '';
-            $footer_html .= '<p id="publishing-action" class="zamartz-rail-actions">';
-            $footer_html .= '<span class="spinner zamartz-rail-spinner" aria-hidden="true"></span>';
-            $footer_html .= '<input' . $action . ' name="' . esc_attr($name) . '" type="' . esc_attr($type) . '" class="' . esc_attr(trim($class . ' zamartz-rail-save')) . '" value="' . esc_attr($value) . '">';
-            // A hidden nonce field made by wp_nonce_field().
-            $footer_html .= $nonce; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            $footer_html .= '</p>';
+            echo '<p id="publishing-action" class="zamartz-rail-actions">';
+            echo '<span class="spinner zamartz-rail-spinner" aria-hidden="true"></span>';
+            echo '<input' . (isset($save_button['action']) ? ' data-action="' . esc_attr($save_button['action']) . '"' : '') . ' name="' . esc_attr($name) . '" type="' . esc_attr($type) . '" class="' . esc_attr(trim($class . ' zamartz-rail-save')) . '" value="' . esc_attr($value) . '">';
+            //A hidden nonce field made by wp_nonce_field()
+            echo wp_kses($nonce, get_zamartz_allowed_plugin_html());
+            echo '</p>';
+        }
+        if ($has_footer_link || $has_save_button) {
+            echo '</div>';
         }
 
         /*
@@ -254,30 +361,13 @@ trait Zamartz_HTML_Template
          * a button row. Before 2.4.1 it was printed only beside a Save button,
          * so an activation-only screen had to print its own.
          */
-        $nonce_without_button = '';
-        if (!(is_array($save_button) && !empty($save_button))) {
-            $has_footer_link = is_array($footer_link) && !empty($footer_link);
+        if (!$has_save_button) {
             if ($nonce !== '') {
-                $nonce_without_button = $nonce;
+                echo wp_kses($nonce, get_zamartz_allowed_plugin_html());
             } elseif ($has_footer_link || $has_ajax_action) {
-                $nonce_without_button = wp_nonce_field('zamartz-settings', 'zamartz_settings_nonce', true, false);
+                wp_nonce_field('zamartz-settings', 'zamartz_settings_nonce', true, true);
             }
         }
-
-        echo '<div class="' . esc_attr(trim('zamartz-accordion-simple zamartz-rail ' . $accordion_class)) . '"' . $rail_style . '>
-					<div class="zamartz-form-section zamartz-rail-panel"' . $this->get_data_attributes_html($form_section_data) . '>
-						<p class="zamartz-panel-header">
-							<button type="button" class="zamartz-toggle-indicator" aria-expanded="true">' . zamartz_kses_admin_html($title) . '</button>
-						</p>
-						<div class="zamartz-form-table zamartz-rail-body">';
-        if ($row_html !== '') {
-            echo '<table class="form-table zamartz-rail-table"><tbody>' . $row_html . '</tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rows are escaped as they are built.
-        }
-        if ($footer_html !== '') {
-            echo '<div class="zamartz-rail-footer">' . $footer_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it is built.
-        }
-        // A hidden nonce field made by wp_nonce_field().
-        echo $nonce_without_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>
 					</div>
 				</div>';
@@ -291,7 +381,7 @@ trait Zamartz_HTML_Template
      * @param 	array	$table_section_array	Generate respective table inside the accordion
      * @param 	array	$table_params			Added information for the table that is generating
      */
-    public function generate_form_table_html($table_section_array, $table_params)
+    private function draw_generate_form_table_html($table_section_array, $table_params)
     {
         $table_params = is_array($table_params) ? $table_params : array();
         $section_type = isset($table_params['section_type']) ? $table_params['section_type'] : '';
@@ -330,19 +420,17 @@ trait Zamartz_HTML_Template
             echo '<tr valign="top" class="' . esc_attr($row_classes) . '">';
             if (isset($section_data['title']) && !empty($section_data['title'])) {
                 $section_title = $section_data['title'];
-                echo '<th tabindex="0" scope="row" class="titledesc">' . zamartz_kses_admin_html($section_data['title']) . '</th>';
-                $colspan = '';
+                echo '<th tabindex="0" scope="row" class="titledesc">' . wp_kses(get_zamartz_scalar_text($section_data['title']), get_zamartz_allowed_plugin_html()) . '</th>';
             } else {
-                $colspan = ' colspan="2"';
                 $section_title = '';
             }
 
-            echo '<td class="zamartz-field-cell"' . $colspan . '>';
+            echo '<td class="zamartz-field-cell"' . ($section_title === '' ? ' colspan="2"' : '') . '>';
             if (isset($section_data['tooltip_desc']) && !empty($section_data['tooltip_desc'])) {
                 $tooltip_id = isset($option_settings['name']) ? (string) $option_settings['name'] : 'zamartz_field';
                 $tooltip_id .= !empty($key) ? '_' . $key : '';
                 $tooltip_id_text = $tooltip_id . '_tooltip';
-                echo $this->get_tooltip_html($section_data['tooltip_desc'], $tooltip_id_text); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in get_tooltip_html().
+                $this->print_tooltip_html($section_data['tooltip_desc'], $tooltip_id_text);
                 $option_settings['tooltip_id_text'] = $tooltip_id_text;
             }
 
@@ -374,13 +462,13 @@ trait Zamartz_HTML_Template
             $this->get_field_settings($field_settings);
 
             /*
-             * Printed as given: it is markup the plugin builds itself (escaping each value
-             * as it goes), such as Chart Blocks' live chart preview with its canvas and data
-             * script, which an HTML allow-list would strip. Never put stored or submitted
-             * values in it unescaped.
+             * Markup the plugin builds itself (escaping each value as it goes), such as
+             * Chart Blocks' live chart preview: a string goes through the shared
+             * allow-list, a callable (since 2.4.3) prints it from the plugin's own code.
+             * See print_plugin_built_markup().
              */
-            if (isset($section_data['additional_content']) && !empty($section_data['additional_content']) && is_scalar($section_data['additional_content'])) {
-                echo $section_data['additional_content']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plugin-built markup, escaped by the plugin.
+            if (isset($section_data['additional_content']) && !empty($section_data['additional_content'])) {
+                $this->print_column_content($section_data['additional_content']);
             }
 
             echo '</td>';
@@ -399,71 +487,97 @@ trait Zamartz_HTML_Template
      */
     public function get_tooltip_html($tooltip_text, $tooltip_id = '')
     {
-        $id_attributes = $tooltip_id !== '' ? ' role="tooltip" id="' . esc_attr($tooltip_id) . '"' : '';
-        $tooltip_text = zamartz_kses_admin_html($tooltip_text);
-        return '<span' . $id_attributes . ' aria-label="' . esc_attr(wp_strip_all_tags($tooltip_text)) . '" data-tip="' . esc_attr($tooltip_text) . '" class="zamartz-help-tip"></span>';
+        ob_start();
+        $this->print_tooltip_html($tooltip_text, $tooltip_id);
+        return ob_get_clean();
+    }
+
+    /**
+     * Print the help icon of get_tooltip_html(), escaped where it is printed.
+     *
+     * @since	2.4.3
+     * @param	string	$tooltip_text	The help text (simple HTML).
+     * @param	string	$tooltip_id		Optional id, for aria-describedby on the field.
+     */
+    private function draw_print_tooltip_html($tooltip_text, $tooltip_id = '')
+    {
+        $tooltip_text = wp_kses(get_zamartz_scalar_text($tooltip_text), get_zamartz_allowed_plugin_html());
+        echo '<span' . ($tooltip_id !== '' ? ' role="tooltip" id="' . esc_attr($tooltip_id) . '"' : '') . ' aria-label="' . esc_attr(wp_strip_all_tags($tooltip_text)) . '" data-tip="' . esc_attr($tooltip_text) . '" class="zamartz-help-tip"></span>';
     }
 
     /**
      * Generate a simple table with basic parameters
      * @param 	array	$table_section_array	Generate respective table inside the accordion
      * @param 	array	$table_params			Added information for the table that is generating
+     * @return	string	The table's HTML. Since 2.4.3 print_simple_table_html() prints it in place.
      */
     public function generate_simple_table_html($table_section_array, $table_params)
     {
-        $class = isset($table_params['class']) && !empty($table_params['class']) ? ' class="' . esc_attr($table_params['class']) . '"' : '';
+        ob_start();
+        $this->print_simple_table_html($table_section_array, $table_params);
+        return ob_get_clean();
+    }
+
+    /**
+     * Print a simple table (see generate_simple_table_html()), escaped where it is printed.
+     *
+     * @since	2.4.3
+     * @param 	array	$table_section_array	'row_head' (title, colspan) and 'row_data' (each with 'column_data', optionally 'tabindex').
+     * @param 	array	$table_params			'class' for the table.
+     */
+    private function draw_print_simple_table_html($table_section_array, $table_params)
+    {
+        $table_class = isset($table_params['class']) && !empty($table_params['class']) ? $table_params['class'] : '';
 
         $row_head = isset($table_section_array['row_head']) && !empty($table_section_array['row_head']) ? $table_section_array['row_head'] : array();
         $title = isset($row_head['title']) && !empty($row_head['title']) ? $row_head['title'] : '';
-        $colspan = isset($row_head['colspan']) && !empty($row_head['colspan']) ? ' colspan="' . absint($row_head['colspan']) . '"' : '';
+        $has_colspan = isset($row_head['colspan']) && !empty($row_head['colspan']);
 
         $row_data = isset($table_section_array['row_data']) && !empty($table_section_array['row_data']) ? $table_section_array['row_data'] : array();
-        $table_html = '<div class="zamartz-wrapper zamartz-horizontal-bar zamartz-simple-table-wrapper">
-                <table' . $class . '>
+        echo '<div class="zamartz-wrapper zamartz-horizontal-bar zamartz-simple-table-wrapper">
+                <table' . ($table_class !== '' ? ' class="' . esc_attr($table_class) . '"' : '') . '>
                     <thead>
                         <tr>
-                            <th' . $colspan . '>
-                                <h3>' . zamartz_kses_admin_html($title) . '</h3>
+                            <th' . ($has_colspan ? ' colspan="' . absint($row_head['colspan']) . '"' : '') . '>
+                                <h3>' . wp_kses(get_zamartz_scalar_text($title), get_zamartz_allowed_plugin_html()) . '</h3>
                             </th>
                         </tr>
                     </thead>
                     <tbody>';
         foreach ((array) $row_data as $row) {
-            $tabindex = isset($row['tabindex']) && $row['tabindex'] !== false ? ' tabindex="' . intval($row['tabindex']) . '"' : '';
-            $table_html .= '<tr' . $tabindex . '>';
+            echo '<tr' . (isset($row['tabindex']) && $row['tabindex'] !== false ? ' tabindex="' . intval($row['tabindex']) . '"' : '') . '>';
             foreach ((isset($row['column_data']) ? (array) $row['column_data'] : array()) as $column) {
-                $table_html .= '<td>' . zamartz_kses_admin_html($column) . '</td>';
+                echo '<td>' . wp_kses(get_zamartz_scalar_text($column), get_zamartz_allowed_plugin_html()) . '</td>';
             }
-            $table_html .= '</tr>';
+            echo '</tr>';
         }
-        $table_html .= '      </tbody>
+        echo '      </tbody>
                 </table>
             </div>';
-        return $table_html;
     }
 
     /**
      * Generate metabox content
      * @param 	array	$meta_box_settings	    Settings to generate the meta box content
      */
-    public function generate_metabox_html($meta_box_settings, $plugin_input_prefix)
+    private function draw_generate_metabox_html($meta_box_settings, $plugin_input_prefix)
     {
         echo '<div class="zamartz-wrapper" data-input_prefix="' . esc_attr($plugin_input_prefix) . '">';
         foreach ((array) $meta_box_settings as $settings) {
             $class = isset($settings['class']) && !empty($settings['class']) ? $settings['class'] : '';
-            $title = isset($settings['title']) ? zamartz_kses_admin_html($settings['title']) : '';
+            $title = isset($settings['title']) ? get_zamartz_scalar_text($settings['title']) : '';
             $title_location = isset($settings['title_location']) ? $settings['title_location'] : '';
             echo '<div class="' . esc_attr(trim('zamartz-metabox-row ' . $class)) . '">';
             if ($title_location == 'top') {
-                echo '<div class="zamartz-metabox-top">' . $title . '</div>';
+                echo '<div class="zamartz-metabox-top">' . wp_kses($title, get_zamartz_allowed_plugin_html()) . '</div>';
             } elseif ($title_location == 'left') {
-                echo '<div class="zamartz-metabox-left">' . $title . '</div>';
+                echo '<div class="zamartz-metabox-left">' . wp_kses($title, get_zamartz_allowed_plugin_html()) . '</div>';
             }
             $this->get_field_settings($settings);
             if ($title_location == 'right') {
-                echo '<span class="zamartz-metabox-right">' . $title . '</span>';
+                echo '<span class="zamartz-metabox-right">' . wp_kses($title, get_zamartz_allowed_plugin_html()) . '</span>';
             } elseif ($title_location == 'bottom') {
-                echo '<div class="zamartz-metabox-bottom">' . $title . '</div>';
+                echo '<div class="zamartz-metabox-bottom">' . wp_kses($title, get_zamartz_allowed_plugin_html()) . '</div>';
             }
             echo '</div>';
         }
@@ -544,7 +658,7 @@ trait Zamartz_HTML_Template
      * stored value", as the paid add-ons' license handlers do. Without it
      * nothing changes.
      */
-    public function get_field_settings($settings, $is_label = false)
+    private function draw_get_field_settings($settings, $is_label = false)
     {
         $type = isset($settings['type']) ? $settings['type'] : '';
         if (empty($type)) {
@@ -564,11 +678,11 @@ trait Zamartz_HTML_Template
         $section_type = isset($settings['section_type']) ? $settings['section_type'] : '';
         $option_settings = isset($settings['option_settings']) && is_array($settings['option_settings']) ? $settings['option_settings'] : array();
         $title = isset($settings['title']) ? (string) $settings['title'] : '';
-        $aria_label = esc_attr(wp_strip_all_tags($title));
+        //The control's accessible name: the title without tags (escaped where it is printed, since 2.4.3)
+        $plain_title = wp_strip_all_tags($title);
         $option_name = isset($option_settings['name']) ? (string) $option_settings['name'] : '';
         $is_locked = !empty($settings['locked']);
         $is_disabled = $is_locked || !empty($settings['disabled']);
-        $disabled_attribute = $is_disabled ? ' disabled' : '';
 
         //What the control's aria-describedby points at: the help text, a note given to a group of columns, and the field's own note
         $described_by_ids = array();
@@ -579,62 +693,50 @@ trait Zamartz_HTML_Template
         }
         $note = isset($settings['note']) && is_scalar($settings['note']) ? trim((string) $settings['note']) : '';
         $note_id = '';
-        $note_html = '';
         if ($note !== '') {
             $note_id = $this->get_field_note_id($option_name, $key);
             $described_by_ids[] = $note_id;
-            $lock_icon = $is_locked ? '<span class="dashicons dashicons-lock" aria-hidden="true"></span> ' : '';
-            $note_html = '<p class="description zamartz-field-note" id="' . esc_attr($note_id) . '">' . $lock_icon . zamartz_kses_admin_html($note) . '</p>';
         }
-        $described_by_attribute = !empty($described_by_ids) ? ' aria-describedby="' . esc_attr(implode(' ', $described_by_ids)) . '"' : '';
-        $required = isset($option_settings['is_required']) && $option_settings['is_required'] == true ? ' required' : '';
-        $class_attribute = isset($option_settings['class']) && !empty($option_settings['class']) ? ' class="' . esc_attr($option_settings['class']) . '"' : '';
+        $described_by = implode(' ', $described_by_ids);
+        $is_required = isset($option_settings['is_required']) && $option_settings['is_required'] == true;
+        $option_class = isset($option_settings['class']) && !empty($option_settings['class']) ? (string) $option_settings['class'] : '';
         //A secret field (since 2.4.2): the script empties it after a license change, the browser does not fill it in, and no stored value is printed
         $is_secret = !empty($settings['secret']);
-        $secret_attribute = $is_secret ? ' data-zamartz-secret="true" autocomplete="off"' : '';
 
         if ($is_label) {
-            echo '<th tabindex="0" scope="row" class="titledesc">' . zamartz_kses_admin_html($title) . '</th>
+            echo '<th tabindex="0" scope="row" class="titledesc">' . wp_kses($title, get_zamartz_allowed_plugin_html()) . '</th>
 				<td>';
             if (isset($settings['tooltip_desc']) && !empty($settings['tooltip_desc'])) {
-                echo $this->get_tooltip_html($settings['tooltip_desc']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in get_tooltip_html().
+                $this->print_tooltip_html($settings['tooltip_desc']);
             }
         }
 
         switch ($type) {
             case 'tristate':
                 $tristate_button_value = isset($settings['input_value']) ? $settings['input_value'] : '';
-                $input_name = esc_attr($option_name);
-
-                $on_class = '';
-                $off_class = '';
-                $yes_check = '';
-                $no_check = '';
-                $default_check = '';
-
+                $is_yes = false;
+                $is_no = false;
+                $is_default = false;
                 if ($tristate_button_value == 'yes') {
-                    $yes_check = ' checked';
-                    $on_class = ' active';
+                    $is_yes = true;
                 } elseif ($tristate_button_value == 'default' || $tristate_button_value == '') {
-                    $default_check = ' checked';
+                    $is_default = true;
                 } elseif ($tristate_button_value == 'no') {
-                    $no_check = ' checked';
-                    $off_class = ' active';
+                    $is_no = true;
                 }
                 $tristate_class = 'zamartz-tristate-button';
                 $tristate_class .= ($tristate_button_value == 'yes' || $tristate_button_value == 'no') ? ' zamartz-tristate-active' : '';
-                $plain_title = wp_strip_all_tags($title);
                 /* translators: 1: a field's name, 2: Y, Default or N. */
                 $radio_label_format = __('Require %1$s %2$s', 'checkout-field-visibility-for-woocommerce');
                 echo '
                 <div class="zamartz-tristate-label-and-btn-wrapper">
                     <span tabindex="0" class="zamartz-tristate-require-label">' . esc_html__('Require', 'checkout-field-visibility-for-woocommerce') . '</span>
                     <div class="' . esc_attr($tristate_class) . '" role="radiogroup">
-                        <label class="zamartz-tristate-label on-switch-label' . $on_class . '">Y</label>
-                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, 'Y')) : '') . '" name="' . $input_name . '" type="radio" value="yes"' . $yes_check . $disabled_attribute . $described_by_attribute . '>
-                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, __('Default', 'checkout-field-visibility-for-woocommerce'))) : '') . '" name="' . $input_name . '" type="radio" value="default"' . $default_check . $disabled_attribute . $described_by_attribute . '>
-                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, 'N')) : '') . '" name="' . $input_name . '" type="radio" value="no"' . $no_check . $disabled_attribute . $described_by_attribute . '>
-                        <label class="zamartz-tristate-label off-switch-label' . $off_class . '">N</label>
+                        <label class="zamartz-tristate-label on-switch-label' . ($is_yes ? ' active' : '') . '">Y</label>
+                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, 'Y')) : '') . '" name="' . esc_attr($option_name) . '" type="radio" value="yes"' . ($is_yes ? ' checked' : '') . ($is_disabled ? ' disabled' : '') . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . '>
+                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, __('Default', 'checkout-field-visibility-for-woocommerce'))) : '') . '" name="' . esc_attr($option_name) . '" type="radio" value="default"' . ($is_default ? ' checked' : '') . ($is_disabled ? ' disabled' : '') . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . '>
+                        <input tabindex="0" aria-label="' . ($plain_title != '' ? esc_attr(sprintf($radio_label_format, $plain_title, 'N')) : '') . '" name="' . esc_attr($option_name) . '" type="radio" value="no"' . ($is_no ? ' checked' : '') . ($is_disabled ? ' disabled' : '') . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . '>
+                        <label class="zamartz-tristate-label off-switch-label' . ($is_no ? ' active' : '') . '">N</label>
                         <div class="zamartz-tristate-indicator"></div>
                     </div>
                 </div>';
@@ -643,7 +745,8 @@ trait Zamartz_HTML_Template
                 $input_prefix = isset($settings['input_prefix']) ? $settings['input_prefix'] : 'zamartz_admin_';
                 $is_tristate_button = isset($settings['is_tristate_button']) && $settings['is_tristate_button'] != '' ? $settings['is_tristate_button'] : false;
 
-                $checkbox_html = '';
+                //Fieldsets are gathered first and printed after: linked checkboxes are printed together, after the others
+                $checkbox_fieldsets = array();
                 $checkbox_linked_array = array();
 
                 foreach ($field_options as $option_index => $option_data) {
@@ -662,72 +765,56 @@ trait Zamartz_HTML_Template
                         $checkbox_class = isset($option_data['class']) && $option_data['class'] != '' ? ' ' . $option_data['class'] : '';
                         $is_tristate_active = isset($option_data['is_tristate_active']) && $option_data['is_tristate_active'] != '' ? $option_data['is_tristate_active'] : false;
                         $is_checkbox_enabled = isset($option_data['is_checkbox_enabled']) ? $option_data['is_checkbox_enabled'] : true;
-                        $tooltip_span = isset($option_data['tooltip_desc']) ? $this->get_tooltip_html($option_data['tooltip_desc'], $tooltip_id . '_tooltip') : '';
-                        $desc = isset($option_data['desc']) ? '<p tabindex="0" class="description">' . zamartz_kses_admin_html($option_data['desc']) . '</p>' : '';
+                        $tooltip_desc = isset($option_data['tooltip_desc']) ? $option_data['tooltip_desc'] : null;
+                        $desc = isset($option_data['desc']) ? $option_data['desc'] : null;
                         $is_linked_checkbox = isset($option_data['is_linked_checkbox']) && $option_data['is_linked_checkbox'] != '' ? $option_data['is_linked_checkbox'] : array();
                     } else {
                         $option_label = $option_data;
                         $checkbox_class = '';
-                        $tooltip_span = '';
-                        $desc = '';
+                        $tooltip_desc = null;
+                        $desc = null;
                         $is_checkbox_enabled = true;
                         $is_tristate_active = false;
                         $is_linked_checkbox = array();
                     }
-                    $option_label_html = zamartz_kses_admin_html($option_label);
 
-                    $tristate_html = '';
-                    $fieldset_class = '';
+                    $tristate_settings = null;
                     if ($is_tristate_button && $is_tristate_active) {
-                        $tristate_button_value = (isset($form_data[$input_name . '_switch'][$key]) ? $form_data[$input_name . '_switch'][$key] : 'default');
                         $tristate_settings = array(
                             'title' => $option_label,
                             'key' => $key,
                             'type' => 'tristate',
                             'disabled' => $is_disabled,
-                            'input_value' => $tristate_button_value,
+                            'input_value' => (isset($form_data[$input_name . '_switch'][$key]) ? $form_data[$input_name . '_switch'][$key] : 'default'),
                             'option_settings' => array(
                                 'name' => $input_name . '_switch' . $add_input_name,
                             )
                         );
-
-                        $fieldset_class = ' class="zamartz-tristate-button-wrapper"';
-
-                        ob_start();
-                        $this->get_field_settings($tristate_settings);
-                        $tristate_html .= ob_get_clean();
                     }
 
-                    $checkbox_input_html = '';
-                    if ($is_checkbox_enabled && $is_disabled) {
-                        //Disabled: no hidden input, so nothing of it is posted
-                        $checkbox_input_html = '
-                        <input aria-label="' . esc_attr(wp_strip_all_tags((string) $option_label)) . '"' . $described_by_attribute . ' type="checkbox" class="' . esc_attr('zamartz-checkbox' . $checkbox_class) . '"' . ($input_value == true ? ' checked="checked"' : '') . ' value="1" disabled>' . $option_label_html;
-                    } elseif ($is_checkbox_enabled) {
-                        $checkbox_input_html = '
-                        <input aria-label="' . esc_attr(wp_strip_all_tags((string) $option_label)) . '" type="checkbox" class="' . esc_attr('zamartz-checkbox' . $checkbox_class) . '"' . ($input_value == true ? ' checked="checked"' : '') . ' value="1">
-                        <input aria-describedby="' . esc_attr($tooltip_id) . '" name="' . esc_attr($input_name . $add_input_name) . '" type="hidden">' . $option_label_html;
-                    } else {
-                        $checkbox_input_html = $option_label_html;
-                    }
-
-                    $fieldset_html = '
-                    <fieldset' . $fieldset_class . '>
-                            ' . $tooltip_span . '
-                            <label for="' . esc_attr($input_name) . '">
-                                ' . $checkbox_input_html . '
-                            </label>
-                            ' . $desc . '
-                            ' . $tristate_html . '
-                    </fieldset>';
+                    $fieldset = array(
+                        'input_name' => $input_name,
+                        'hidden_input_name' => $input_name . $add_input_name,
+                        'input_value' => $input_value,
+                        'tooltip_id' => $tooltip_id,
+                        'tooltip_desc' => $tooltip_desc,
+                        'option_label' => $option_label,
+                        'checkbox_class' => $checkbox_class,
+                        'is_checkbox_enabled' => $is_checkbox_enabled,
+                        'desc' => $desc,
+                        'tristate_settings' => $tristate_settings,
+                    );
 
                     //Is the checkbox linked with another?
                     if (!empty($is_linked_checkbox) && isset($is_linked_checkbox['id'])) {
-                        $checkbox_linked_array[$is_linked_checkbox['id']]['html'][] = $fieldset_html;
+                        $checkbox_linked_array[$is_linked_checkbox['id']]['fieldsets'][] = $fieldset;
                         $checkbox_linked_array[$is_linked_checkbox['id']]['title'] = isset($is_linked_checkbox['title']) ? $is_linked_checkbox['title'] : '';
                     } else {
-                        $checkbox_html .= $fieldset_html;
+                        $checkbox_fieldsets[] = $fieldset;
                     }
+                }
+                foreach ($checkbox_fieldsets as $fieldset) {
+                    $this->print_checkbox_fieldset($fieldset, $is_disabled, $described_by);
                 }
                 foreach ($checkbox_linked_array as $checkbox_linked_name => $checkbox_linked_data) {
                     $linked_input_value = (isset($form_data[$checkbox_linked_name][$key]) && !empty($form_data[$checkbox_linked_name][$key])) ? $form_data[$checkbox_linked_name][$key] : '';
@@ -742,20 +829,16 @@ trait Zamartz_HTML_Template
                         )
                     );
 
-                    $checkbox_html .= '<div class="zamartz-linked-checkbox">';
-
-                    ob_start();
+                    echo '<div class="zamartz-linked-checkbox">';
                     echo '<div class="zamartz-linked-checkbox-switch">';
-                    echo '<span class="zamartz-linked-checkbox-switch-label">' . zamartz_kses_admin_html($checkbox_linked_data['title']) . '</span>';
+                    echo '<span class="zamartz-linked-checkbox-switch-label">' . wp_kses(get_zamartz_scalar_text($checkbox_linked_data['title']), get_zamartz_allowed_plugin_html()) . '</span>';
                     $this->get_field_settings($checkbox_settings);
                     echo '</div>';
-                    $checkbox_html .= ob_get_clean();
-
-                    $checkbox_html .= implode('', $checkbox_linked_data['html']);
-                    $checkbox_html .= '</div>';
+                    foreach ($checkbox_linked_data['fieldsets'] as $fieldset) {
+                        $this->print_checkbox_fieldset($fieldset, $is_disabled, $described_by);
+                    }
+                    echo '</div>';
                 }
-                // Built above from escaped parts.
-                echo $checkbox_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                 break;
             case 'button':
                 $input_value = isset($settings['input_value']) ? $settings['input_value'] : '';
@@ -764,11 +847,13 @@ trait Zamartz_HTML_Template
                     echo '<div class="' . esc_attr($wrapper_class) . '">';
                 }
                 $is_spinner_dashicon = isset($option_settings['is_spinner_dashicon']) ? $option_settings['is_spinner_dashicon'] : false;
-                $dashicon = $is_spinner_dashicon ? '<span class="dashicons dashicons-update spin" style="display: none;" aria-hidden="true"></span>' : '';
-                $data_params = isset($option_settings['data-params']) ? $this->get_data_attributes_html($option_settings['data-params']) : '';
                 $button_class = isset($option_settings['class']) ? $option_settings['class'] : '';
-                echo '<button type="button" class="' . esc_attr($button_class) . '"' . $data_params . $described_by_attribute . $disabled_attribute . '>' . zamartz_kses_admin_html($input_value) . '</button>
-				' . $dashicon . '
+                echo '<button type="button" class="' . esc_attr($button_class) . '"';
+                if (isset($option_settings['data-params'])) {
+                    $this->print_data_attributes($option_settings['data-params']);
+                }
+                echo ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($is_disabled ? ' disabled' : '') . '>' . wp_kses(get_zamartz_scalar_text($input_value), get_zamartz_allowed_plugin_html()) . '</button>
+				' . ($is_spinner_dashicon ? '<span class="dashicons dashicons-update spin" style="display: none;" aria-hidden="true"></span>' : '') . '
 				<span tabindex="0" class="zamartz-message" role="status"></span>';
                 if (!empty($wrapper_class)) {
                     echo '</div>';
@@ -780,7 +865,7 @@ trait Zamartz_HTML_Template
                 echo '
 				<div class="notice notice-info zamartz-dismiss-notice">
 					<p>
-						' . zamartz_kses_admin_html($input_value) . '
+						' . wp_kses(get_zamartz_scalar_text($input_value), get_zamartz_allowed_plugin_html()) . '
 						<button type="button" class="' . esc_attr(trim('notice-dismiss ' . $button_class)) . '">
 							<span class="screen-reader-text">' . esc_html__('Dismiss this notice.', 'checkout-field-visibility-for-woocommerce') . '</span>
 						</button>
@@ -800,11 +885,7 @@ trait Zamartz_HTML_Template
                 $input_name = $option_name . $add_input_name;
                 if ($is_multi === true) {
                     $input_name .= '[]';
-                    $multiple = ' multiple="multiple"';
-                } else {
-                    $multiple = '';
                 }
-                $data_params = isset($option_settings['data-params']) ? $this->get_data_attributes_html($option_settings['data-params']) : '';
                 $select_class = isset($option_settings['class']) ? $option_settings['class'] : '';
 
                 $disabled_choices = get_zamartz_field_disabled_choices($settings);
@@ -812,50 +893,53 @@ trait Zamartz_HTML_Template
                  * Every select gets an accessible name (since 2.4.2): its row's title, or in a multi_column its
                  * column's label. Plugins no longer build their own select for that.
                  */
-                $select_name_text = $aria_label;
+                $select_name_text = $plain_title;
                 if ($select_name_text === '' && isset($settings['accessible_name']) && is_scalar($settings['accessible_name'])) {
-                    $select_name_text = esc_attr(wp_strip_all_tags((string) $settings['accessible_name']));
+                    $select_name_text = wp_strip_all_tags((string) $settings['accessible_name']);
                 }
-                $select_label = $select_name_text !== '' ? ' aria-label="' . $select_name_text . '"' : '';
-                echo '<select' . $described_by_attribute . $required . $disabled_attribute . ' name="' . esc_attr($input_name) . '" class="' . esc_attr($select_class) . '"' . $multiple . $data_params . $select_label . '>';
+                echo '<select' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($is_required ? ' required' : '') . ($is_disabled ? ' disabled' : '') . ' name="' . esc_attr($input_name) . '" class="' . esc_attr($select_class) . '"' . ($is_multi === true ? ' multiple="multiple"' : '');
+                if (isset($option_settings['data-params'])) {
+                    $this->print_data_attributes($option_settings['data-params']);
+                }
+                echo ($select_name_text !== '' ? ' aria-label="' . esc_attr($select_name_text) . '"' : '') . '>';
                 foreach ($field_options as $option_index => $option_title) {
                     if ($is_select2 === true) {
-                        $selected = ' selected';
+                        $is_selected = true;
                     } elseif (is_array($selected_value) && in_array($option_index, $selected_value)) {
-                        $selected = ' selected';
+                        $is_selected = true;
                     } elseif (!is_array($selected_value) && (string) $selected_value === (string) $option_index) {
-                        $selected = ' selected';
+                        $is_selected = true;
                     } else {
-                        $selected = '';
+                        $is_selected = false;
                     }
                     //A choice that cannot be picked (since 2.4.1); when it is the stored one it still shows as chosen
-                    $choice_disabled = in_array((string) $option_index, $disabled_choices, true) ? ' disabled' : '';
-                    echo '<option' . $selected . $choice_disabled . ' value="' . esc_attr($option_index) . '">' . esc_html(get_zamartz_field_choice_label($option_title)) . '</option>';
+                    $is_choice_disabled = in_array((string) $option_index, $disabled_choices, true);
+                    echo '<option' . ($is_selected ? ' selected' : '') . ($is_choice_disabled ? ' disabled' : '') . ' value="' . esc_attr($option_index) . '">' . esc_html(get_zamartz_field_choice_label($option_title)) . '</option>';
                 }
                 echo '</select>';
                 break;
             case 'input_number':
                 $input_name = $option_name . $add_input_name;
-                $input_min = isset($option_settings['min']) && $option_settings['min'] !== false ? ' min="' . esc_attr($option_settings['min']) . '"' : '';
-                $input_max = isset($option_settings['max']) && $option_settings['max'] !== false ? ' max="' . esc_attr($option_settings['max']) . '"' : '';
+                $has_min = isset($option_settings['min']) && $option_settings['min'] !== false;
+                $has_max = isset($option_settings['max']) && $option_settings['max'] !== false;
                 $input_value = $this->get_field_stored_value($settings, $option_name, $key);
 
-                echo '<input' . $described_by_attribute . $required . ' aria-label="' . $aria_label . '"' . $class_attribute . $input_min . $input_max . $disabled_attribute . ' name="' . esc_attr($input_name) . '" type="number" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">';
+                echo '<input' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($is_required ? ' required' : '') . ' aria-label="' . esc_attr($plain_title) . '"' . ($option_class !== '' ? ' class="' . esc_attr($option_class) . '"' : '') . ($has_min ? ' min="' . esc_attr($option_settings['min']) . '"' : '') . ($has_max ? ' max="' . esc_attr($option_settings['max']) . '"' : '') . ($is_disabled ? ' disabled' : '') . ' name="' . esc_attr($input_name) . '" type="number" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">';
                 break;
             case 'input_text':
-                $read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']) ? ' readonly' : '';
+                $is_read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']);
                 $input_name = $option_name . $add_input_name;
                 $input_value = $is_secret ? '' : $this->get_field_stored_value($settings, $option_name, $key);
 
-                echo '<input' . $described_by_attribute . $required . ' aria-label="' . $aria_label . '"' . $class_attribute . $read_only . $disabled_attribute . $secret_attribute . ' name="' . esc_attr($input_name) . '" type="text" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">';
+                echo '<input' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($is_required ? ' required' : '') . ' aria-label="' . esc_attr($plain_title) . '"' . ($option_class !== '' ? ' class="' . esc_attr($option_class) . '"' : '') . ($is_read_only ? ' readonly' : '') . ($is_disabled ? ' disabled' : '') . ($is_secret ? ' data-zamartz-secret="true" autocomplete="off"' : '') . ' name="' . esc_attr($input_name) . '" type="text" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">';
                 break;
             case 'input_password':
-                $read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']) ? ' readonly' : '';
+                $is_read_only = isset($option_settings['read_only']) && !empty($option_settings['read_only']);
                 $input_name = $option_name . $add_input_name;
                 $input_value = $is_secret ? '' : $this->get_field_stored_value($settings, $option_name, $key);
 
                 //The password and its show button stay together on one line, so a note under them never overlaps the button (since 2.4.2)
-                echo '<span class="zamartz-password-control"><input' . $described_by_attribute . $required . ' aria-label="' . $aria_label . '"' . $class_attribute . $read_only . $disabled_attribute . ($is_secret ? ' data-zamartz-secret="true"' : '') . ' name="' . esc_attr($input_name) . '" type="password" autocomplete="off" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">
+                echo '<span class="zamartz-password-control"><input' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($is_required ? ' required' : '') . ' aria-label="' . esc_attr($plain_title) . '"' . ($option_class !== '' ? ' class="' . esc_attr($option_class) . '"' : '') . ($is_read_only ? ' readonly' : '') . ($is_disabled ? ' disabled' : '') . ($is_secret ? ' data-zamartz-secret="true"' : '') . ' name="' . esc_attr($input_name) . '" type="password" autocomplete="off" value="' . esc_attr(is_scalar($input_value) ? $input_value : '') . '">
 				<button type="button" class="zamartz-dashicon-button dashicons dashicons-visibility" aria-expanded="false" aria-label="' . esc_attr__('Show password', 'checkout-field-visibility-for-woocommerce') . '"></button></span>';
                 break;
             case 'toggle_switch':
@@ -875,13 +959,16 @@ trait Zamartz_HTML_Template
                 }
                 $input_name .= $add_input_name;
 
-                //Disabled: no hidden input, so the switch is not posted and a save cannot read it as "no"
-                $hidden_input_html = $is_disabled ? '' : '
-						<input' . $described_by_attribute . ' name="' . esc_attr($input_name) . '" type="hidden">';
                 echo '
 				<label class="switch">
-						<input' . $required . ' aria-label="' . $aria_label . '"' . $described_by_attribute . ' type="checkbox" class="' . esc_attr('zamartz-checkbox' . $class) . '"' . ($input_value == true ? ' checked="checked"' : '') . ' value="1"' . $disabled_attribute . '>
-						<span class="slider round"></span>' . $hidden_input_html . '
+						<input' . ($is_required ? ' required' : '') . ' aria-label="' . esc_attr($plain_title) . '"' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ' type="checkbox" class="' . esc_attr('zamartz-checkbox' . $class) . '"' . ($input_value == true ? ' checked="checked"' : '') . ' value="1"' . ($is_disabled ? ' disabled' : '') . '>
+						<span class="slider round"></span>';
+                //Disabled: no hidden input, so the switch is not posted and a save cannot read it as "no"
+                if (!$is_disabled) {
+                    echo '
+						<input' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ' name="' . esc_attr($input_name) . '" type="hidden">';
+                }
+                echo '
                 </label>';
                 break;
             case 'notice_box':
@@ -891,22 +978,17 @@ trait Zamartz_HTML_Template
                 $notice_btn_link = isset($option_settings['btn_link']) ? $option_settings['btn_link'] : '';
                 $notice_btn_text = isset($option_settings['btn_text']) ? $option_settings['btn_text'] : '';
                 $notice_btn_class = isset($option_settings['btn_class']) ? ' ' . $option_settings['btn_class'] : '';
-                $data_params = isset($option_settings['data-params']) ? $this->get_data_attributes_html($option_settings['data-params']) : '';
-                $button_html = '';
-                if ($notice_btn_text !== '') {
-                    $button_address = get_zamartz_admin_link_address($notice_btn_link);
-                    $button_html = '<p class="zamartz-notice-box-btn">
-							<a' . $data_params . ($button_address === '#' ? ' role="button"' : '') . ' class="' . esc_attr('button button-primary' . $notice_btn_class) . '" href="' . $button_address . '">' . esc_html(wp_strip_all_tags((string) $notice_btn_text)) . '</a>
-						</p>';
-                }
                 //A box the user can close: its key is one of get_zamartz_dashboard_box_keys()
                 $dismiss_key = isset($option_settings['dismiss_key']) ? sanitize_key($option_settings['dismiss_key']) : '';
-                $title_html = '<p>
-							<strong>' . zamartz_kses_admin_html($notice_title) . '</strong>
+                echo '
+				<div class="zamartz-notice-box">
+					<div class="' . esc_attr('zamartz-notice notice-' . $notice_type) . '">
+						' . ($dismiss_key !== '' ? '<div class="zamartz-notice-header">' : '') . '<p>
+							<strong>' . wp_kses(get_zamartz_scalar_text($notice_title), get_zamartz_allowed_plugin_html()) . '</strong>
 						</p>';
                 if ($dismiss_key !== '') {
                     $dismiss_label = isset($option_settings['dismiss_label']) ? (string) $option_settings['dismiss_label'] : __('Close this box', 'checkout-field-visibility-for-woocommerce');
-                    $title_html = '<div class="zamartz-notice-header">' . $title_html . '
+                    echo '
 						<button type="button" class="zamartz-dismiss-box" data-box_key="' . esc_attr($dismiss_key) . '">
 							<span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
 							<span class="screen-reader-text">' . esc_html($dismiss_label) . '</span>
@@ -914,23 +996,31 @@ trait Zamartz_HTML_Template
 					</div>';
                 }
                 echo '
-				<div class="zamartz-notice-box">
-					<div class="' . esc_attr('zamartz-notice notice-' . $notice_type) . '">
-						' . $title_html . '
 						<p class="zamartz-notice-subcontent">
-							' . zamartz_kses_admin_html($notice_description) . '
+							' . wp_kses(get_zamartz_scalar_text($notice_description), get_zamartz_allowed_plugin_html()) . '
 						</p>
-						' . $button_html . '
+						';
+                if ($notice_btn_text !== '') {
+                    $button_address = get_zamartz_admin_link_url($notice_btn_link);
+                    echo '<p class="zamartz-notice-box-btn">
+							<a';
+                    if (isset($option_settings['data-params'])) {
+                        $this->print_data_attributes($option_settings['data-params']);
+                    }
+                    echo ($button_address === '#' ? ' role="button"' : '') . ' class="' . esc_attr('button button-primary' . $notice_btn_class) . '" href="' . esc_url($button_address) . '">' . esc_html(wp_strip_all_tags((string) $notice_btn_text)) . '</a>
+						</p>';
+                }
+                echo '
 					</div>
 				</div>
 				';
                 break;
             case 'textarea':
                 $input_name = $option_name . $add_input_name;
-                $input_row = isset($option_settings['row']) ? ' rows="' . absint($option_settings['row']) . '"' : '';
+                $has_rows = isset($option_settings['row']);
                 //Before 2.4.0 a keyed textarea looked its value up under the name with "[key]" already added, and found nothing
                 $input_value = $is_secret ? '' : $this->get_field_stored_value($settings, $option_name, $key);
-                echo '<textarea' . $described_by_attribute . $input_row . ' aria-label="' . $aria_label . '"' . $class_attribute . $disabled_attribute . $secret_attribute . ' name="' . esc_attr($input_name) . '">' . esc_textarea(is_scalar($input_value) ? (string) $input_value : '') . '</textarea>';
+                echo '<textarea' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ($has_rows ? ' rows="' . absint($option_settings['row']) . '"' : '') . ' aria-label="' . esc_attr($plain_title) . '"' . ($option_class !== '' ? ' class="' . esc_attr($option_class) . '"' : '') . ($is_disabled ? ' disabled' : '') . ($is_secret ? ' data-zamartz-secret="true" autocomplete="off"' : '') . ' name="' . esc_attr($input_name) . '">' . esc_textarea(is_scalar($input_value) ? (string) $input_value : '') . '</textarea>';
                 break;
             case 'multi_column':
                 $section_data = $option_settings;
@@ -940,7 +1030,6 @@ trait Zamartz_HTML_Template
                     if (!is_array($column)) {
                         continue;
                     }
-                    $label = isset($column['label']) ? '<label>' . zamartz_kses_admin_html($column['label']) . '</label>' : '';
                     $field_type = isset($column['type']) ? $column['type'] : '';
                     $section_class = isset($column['section_class']) ? $column['section_class'] : '';
                     $column_option_settings = isset($column['option_settings']) && is_array($column['option_settings']) ? $column['option_settings'] : array();
@@ -989,9 +1078,11 @@ trait Zamartz_HTML_Template
                     if ($depth == 0) {
                         echo '<div class="' . esc_attr($section_class) . '">';
                     }
-                    echo $label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+                    if (isset($column['label'])) {
+                        echo '<label>' . wp_kses(get_zamartz_scalar_text($column['label']), get_zamartz_allowed_plugin_html()) . '</label>';
+                    }
                     if (isset($column_option_settings['tooltip_id_text'])) {
-                        echo $this->get_tooltip_html($column['tooltip_desc'], $column_option_settings['tooltip_id_text']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in get_tooltip_html().
+                        $this->print_tooltip_html($column['tooltip_desc'], $column_option_settings['tooltip_id_text']);
                     }
                     $this->get_field_settings($row_settings, false);
 
@@ -1016,20 +1107,26 @@ trait Zamartz_HTML_Template
                     if (!is_array($button)) {
                         continue;
                     }
-                    $button_label = isset($button['label']) ? zamartz_kses_admin_html(resolve_zamartz_late_value($button['label'])) : '';
+                    $button_label = isset($button['label']) ? get_zamartz_scalar_text(resolve_zamartz_late_value($button['label'])) : '';
                     $button_class = isset($button['class']) && is_string($button['class']) ? $button['class'] : 'button';
-                    $button_data = isset($button['data-params']) ? $this->get_data_attributes_html($button['data-params']) : '';
-                    $button_data .= isset($button['action']) && is_scalar($button['action']) ? ' data-action="' . esc_attr($button['action']) . '"' : '';
                     $is_button_disabled = $is_disabled || !empty($button['disabled']);
-                    if (isset($button['link']) && is_scalar($button['link']) && (string) $button['link'] !== '') {
-                        if ($is_button_disabled) {
-                            echo '<a class="' . esc_attr(trim($button_class . ' disabled')) . '" role="link" aria-disabled="true"' . $button_data . $described_by_attribute . '>' . $button_label . '</a>';
-                        } else {
-                            echo '<a class="' . esc_attr($button_class) . '" href="' . get_zamartz_admin_link_address($button['link']) . '"' . $button_data . $described_by_attribute . '>' . $button_label . '</a>';
-                        }
+                    $has_link = isset($button['link']) && is_scalar($button['link']) && (string) $button['link'] !== '';
+                    if ($has_link && $is_button_disabled) {
+                        echo '<a class="' . esc_attr(trim($button_class . ' disabled')) . '" role="link" aria-disabled="true"';
+                    } elseif ($has_link) {
+                        echo '<a class="' . esc_attr($button_class) . '" href="' . esc_url(get_zamartz_admin_link_url($button['link'])) . '"';
+                    } else {
+                        echo '<button type="button" class="' . esc_attr($button_class) . '"';
+                    }
+                    if (isset($button['data-params'])) {
+                        $this->print_data_attributes($button['data-params']);
+                    }
+                    echo (isset($button['action']) && is_scalar($button['action']) ? ' data-action="' . esc_attr($button['action']) . '"' : '') . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '');
+                    if ($has_link) {
+                        echo '>' . wp_kses($button_label, get_zamartz_allowed_plugin_html()) . '</a>';
                         continue;
                     }
-                    echo '<button type="button" class="' . esc_attr($button_class) . '"' . $button_data . $described_by_attribute . ($is_button_disabled ? ' disabled' : '') . '>' . $button_label . '</button>';
+                    echo ($is_button_disabled ? ' disabled' : '') . '>' . wp_kses($button_label, get_zamartz_allowed_plugin_html()) . '</button>';
                 }
                 if (!empty($option_settings['is_spinner_dashicon'])) {
                     echo '<span class="dashicons dashicons-update spin" style="display: none;" aria-hidden="true"></span>';
@@ -1040,11 +1137,57 @@ trait Zamartz_HTML_Template
         }
 
         //The note under the control (since 2.4.1)
-        echo $note_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it is built.
+        if ($note !== '') {
+            echo '<p class="description zamartz-field-note" id="' . esc_attr($note_id) . '">' . ($is_locked ? '<span class="dashicons dashicons-lock" aria-hidden="true"></span> ' : '') . wp_kses($note, get_zamartz_allowed_plugin_html()) . '</p>';
+        }
 
         if ($is_label) {
             echo '</td>';
         }
+    }
+
+    /**
+     * Print one checkbox of a 'checkbox' field, with its help icon, description and three-way switch.
+     *
+     * @since	2.4.3
+     * @param	array	$fieldset		The checkbox, as gathered by get_field_settings().
+     * @param	bool	$is_disabled	Whether the field is disabled.
+     * @param	string	$described_by	The ids the control's aria-describedby lists.
+     */
+    private function print_checkbox_fieldset($fieldset, $is_disabled, $described_by)
+    {
+        $option_label = $fieldset['option_label'];
+        echo '
+                    <fieldset' . ($fieldset['tristate_settings'] !== null ? ' class="zamartz-tristate-button-wrapper"' : '') . '>
+                            ';
+        if ($fieldset['tooltip_desc'] !== null) {
+            $this->print_tooltip_html($fieldset['tooltip_desc'], $fieldset['tooltip_id'] . '_tooltip');
+        }
+        echo '
+                            <label for="' . esc_attr($fieldset['input_name']) . '">
+                                ';
+        if ($fieldset['is_checkbox_enabled'] && $is_disabled) {
+            //Disabled: no hidden input, so nothing of it is posted
+            echo '
+                        <input aria-label="' . esc_attr(wp_strip_all_tags((string) $option_label)) . '"' . ($described_by !== '' ? ' aria-describedby="' . esc_attr($described_by) . '"' : '') . ' type="checkbox" class="' . esc_attr('zamartz-checkbox' . $fieldset['checkbox_class']) . '"' . ($fieldset['input_value'] == true ? ' checked="checked"' : '') . ' value="1" disabled>';
+        } elseif ($fieldset['is_checkbox_enabled']) {
+            echo '
+                        <input aria-label="' . esc_attr(wp_strip_all_tags((string) $option_label)) . '" type="checkbox" class="' . esc_attr('zamartz-checkbox' . $fieldset['checkbox_class']) . '"' . ($fieldset['input_value'] == true ? ' checked="checked"' : '') . ' value="1">
+                        <input aria-describedby="' . esc_attr($fieldset['tooltip_id']) . '" name="' . esc_attr($fieldset['hidden_input_name']) . '" type="hidden">';
+        }
+        echo wp_kses(get_zamartz_scalar_text($option_label), get_zamartz_allowed_plugin_html()) . '
+                            </label>
+                            ';
+        if ($fieldset['desc'] !== null) {
+            echo '<p tabindex="0" class="description">' . wp_kses(get_zamartz_scalar_text($fieldset['desc']), get_zamartz_allowed_plugin_html()) . '</p>';
+        }
+        echo '
+                            ';
+        if ($fieldset['tristate_settings'] !== null) {
+            $this->get_field_settings($fieldset['tristate_settings']);
+        }
+        echo '
+                    </fieldset>';
     }
 
     /**
@@ -1072,15 +1215,11 @@ trait Zamartz_HTML_Template
                 $url = admin_url('admin.php?page=zamartz-settings' . $tab_url);
             }
 
-            if ($tab_slug == $current_tab && $tab_slug !== '') {
-                $tab_active_class = ' nav-tab-active';
-                $aria_current = ' aria-current="page"';
+            $is_current_tab = ($tab_slug == $current_tab && $tab_slug !== '');
+            if ($is_current_tab) {
                 $current_tab_url = $url;
-            } else {
-                $tab_active_class = '';
-                $aria_current = '';
             }
-            echo '<a href="' . esc_url($url) . '" class="nav-tab' . $tab_active_class . '"' . $aria_current . '>' . esc_html(isset($tab['title']) ? $tab['title'] : '') . '</a>';
+            echo '<a href="' . esc_url($url) . '" class="nav-tab' . ($is_current_tab ? ' nav-tab-active' : '') . '"' . ($is_current_tab ? ' aria-current="page"' : '') . '>' . esc_html(isset($tab['title']) ? $tab['title'] : '') . '</a>';
         }
         echo '</nav>';
         // Before 2.3.1 this passed the address of the last tab in the list, Add-ons, whichever tab was open.
@@ -1166,5 +1305,120 @@ trait Zamartz_HTML_Template
                 </div>
 		    </div>
 		</div>';
+    }
+    /**
+     * Draws through draw_generate_column_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function generate_column_html($page_structure, $page_content = '')
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_generate_column_html($page_structure, $page_content);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_generate_accordion_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function generate_accordion_html($accordion_settings, $table_section_array = array(), $table_params = array())
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_generate_accordion_html($accordion_settings, $table_section_array, $table_params);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_generate_rail_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function generate_rail_html($accordion_settings, $row_html, $footer_link, $save_button, $nonce, $has_ajax_action = false)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_generate_rail_html($accordion_settings, $row_html, $footer_link, $save_button, $nonce, $has_ajax_action);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_print_table_rows() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function print_table_rows($row_data)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_print_table_rows($row_data);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_print_tooltip_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function print_tooltip_html($tooltip_text, $tooltip_id = '')
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_print_tooltip_html($tooltip_text, $tooltip_id);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_print_simple_table_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function print_simple_table_html($table_section_array, $table_params)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_print_simple_table_html($table_section_array, $table_params);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_generate_metabox_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function generate_metabox_html($meta_box_settings, $plugin_input_prefix)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_generate_metabox_html($meta_box_settings, $plugin_input_prefix);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+
+    /**
+     * Draws through draw_get_field_settings() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function get_field_settings($settings, $is_label = false)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_get_field_settings($settings, $is_label);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
+    }
+    /**
+     * Draws through draw_generate_form_table_html() with the plugin style allowances on (see zamartz_allow_plugin_styles(), since 2.4.3).
+     */
+    public function generate_form_table_html($table_section_array, $table_params)
+    {
+        zamartz_allow_plugin_styles();
+        try {
+            $this->draw_generate_form_table_html($table_section_array, $table_params);
+        } finally {
+            zamartz_stop_allowing_plugin_styles();
+        }
     }
 }
