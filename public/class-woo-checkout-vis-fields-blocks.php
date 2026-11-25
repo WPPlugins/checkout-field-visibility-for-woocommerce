@@ -254,12 +254,45 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	}
 
 	/**
-	 * Whether the page is the checkout and it uses the Checkout block.
+	 * Whether the page shown holds the Checkout block, whether or not it is the shop's checkout page.
+	 *
+	 * WooCommerce's is_checkout() is true only for the page set as the
+	 * checkout and for pages with the classic shortcode, while the Checkout
+	 * block works on any page and its Store API requests get the rules. So a
+	 * front-end singular page whose content holds the block counts, and in a
+	 * block theme the template being drawn ($_wp_current_template_content,
+	 * set by WordPress's template loader before the head) counts too. Never
+	 * in the admin, where the edited page is not being shown to a shopper.
+	 *
+	 * @since  4.0.1
+	 * @return bool
+	 */
+	public static function page_shows_checkout_block() {
+		if ( ! function_exists( 'has_block' ) || ( function_exists( 'is_admin' ) && is_admin() ) ) {
+			return false;
+		}
+		global $post, $_wp_current_template_content;
+		if ( function_exists( 'is_singular' ) && is_singular() && $post instanceof WP_Post && has_block( 'woocommerce/checkout', $post ) ) {
+			return true;
+		}
+		return is_string( $_wp_current_template_content ) && '' !== $_wp_current_template_content && has_block( 'woocommerce/checkout', $_wp_current_template_content );
+	}
+
+	/**
+	 * Whether the page uses the Checkout block: it holds the block (page_shows_checkout_block()), or it is the checkout and the checkout uses the block.
+	 *
+	 * A page that holds both the block and the classic shortcode counts as a
+	 * Checkout block page: the block's hiding runs and the classic field
+	 * filters stand aside while the page is drawn (the classic form's own
+	 * order placement, a wc-ajax request, still gets the classic rules).
 	 *
 	 * @since  2.0.0
 	 * @return bool
 	 */
 	public static function is_block_checkout() {
+		if ( self::page_shows_checkout_block() ) {
+			return true;
+		}
 		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
 			return false;
 		}
@@ -710,6 +743,7 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		wp_enqueue_script(
 			self::SCRIPT_HANDLE,
 			plugins_url( 'public/js/wp-checkout-vis-fields-woo-blocks.js', WP_WOO_CHECKOUT_VIS_FIELDS_FILE ),
+			// Not wp-a11y: if a site removed it, WordPress would drop this script and the hiding would stop following the cart. The script speaks through wp.a11y when it is there, otherwise through its own region.
 			array( 'wp-data' ),
 			Wp_Woo_Checkout_Vis_Fields::get_file_version( $script_path ),
 			true
@@ -722,8 +756,16 @@ class Woo_Checkout_Vis_Fields_Blocks {
 			array_merge(
 				$this->page_data,
 				array(
-					'namespace' => self::EXTENSION_NAMESPACE,
-					'styleId'   => self::STYLE_ELEMENT_ID,
+					'namespace'   => self::EXTENSION_NAMESPACE,
+					'styleId'     => self::STYLE_ELEMENT_ID,
+					'fieldLabels' => self::get_field_labels_for_announcements(),
+					'i18n'        => array(
+						/* translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code". */
+						'fieldsHidden' => __( 'No longer needed: %s.', 'checkout-field-visibility-for-woocommerce' ),
+						/* translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code". */
+						'fieldsShown'  => __( 'Needed again: %s.', 'checkout-field-visibility-for-woocommerce' ),
+						'listJoiner'   => _x( ', ', 'between the names of a list of checkout fields', 'checkout-field-visibility-for-woocommerce' ),
+					),
 				)
 			)
 		);
@@ -734,6 +776,34 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		} else {
 			add_action( 'wp_head', array( $this, 'print_hiding_style' ), 99 );
 		}
+	}
+
+	/**
+	 * The names of the fields the page can hide, as a screen reader announces them when they hide or come back: section => field => name.
+	 *
+	 * @since  4.0.1
+	 * @return array
+	 */
+	public static function get_field_labels_for_announcements() {
+		$field_names = array(
+			'first_name' => __( 'first name', 'checkout-field-visibility-for-woocommerce' ),
+			'last_name'  => __( 'last name', 'checkout-field-visibility-for-woocommerce' ),
+			'company'    => __( 'company', 'checkout-field-visibility-for-woocommerce' ),
+			'address_1'  => __( 'address line 1', 'checkout-field-visibility-for-woocommerce' ),
+			'address_2'  => __( 'address line 2', 'checkout-field-visibility-for-woocommerce' ),
+			'city'       => __( 'city', 'checkout-field-visibility-for-woocommerce' ),
+			'state'      => __( 'state or region', 'checkout-field-visibility-for-woocommerce' ),
+			'postcode'   => __( 'postal code', 'checkout-field-visibility-for-woocommerce' ),
+			'phone'      => __( 'phone number', 'checkout-field-visibility-for-woocommerce' ),
+		);
+		$labels      = array();
+		foreach ( self::FIELDS_HIDDEN_ON_THE_PAGE as $woocommerce_key ) {
+			/* translators: %s: a field's name, such as "last name". */
+			$labels['billing'][ $woocommerce_key ] = sprintf( __( 'Billing %s', 'checkout-field-visibility-for-woocommerce' ), $field_names[ $woocommerce_key ] );
+			/* translators: %s: a field's name, such as "last name". */
+			$labels['shipping'][ $woocommerce_key ] = sprintf( __( 'Shipping %s', 'checkout-field-visibility-for-woocommerce' ), $field_names[ $woocommerce_key ] );
+		}
+		return $labels;
 	}
 
 	/**

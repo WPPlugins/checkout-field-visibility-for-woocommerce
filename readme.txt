@@ -7,7 +7,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 11.3
 WC tested up to: 11.3
-Stable tag: 4.0.0
+Stable tag: 4.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,19 @@ They are not shown on sites with an active paid add-on license, and each box can
 
 == Changelog ==
 
+= 4.0.1 =
+
+* New plugin icon, banners and ZAMARTZ dashboard picture.
+* New: on the Checkout block, screen readers are told when fields are no longer needed or are needed again after a cart change.
+* Changed: on the Checkout block, a field a cart change would hide stays until the shopper leaves it, so it never disappears while being typed in.
+* Fixed: the Checkout block on a page other than the shop's checkout page now hides fields in the browser too.
+* Changed: a rule set saved with an operator that does not fit its condition is no longer used at checkout until you choose an operator on the settings screen. Earlier versions used such a rule set on every order (list conditions) or never (amount conditions). The settings screen says which rule sets need an operator, and ZAMARTZ > Status counts them.
+* Fixed: saving the settings without changing them no longer changes a stored amount or operator. An operator that does not fit the rule set's condition is now shown as such instead of the first choice, and it is not kept when you change the condition.
+* The translation template file is no longer empty.
+* Removed the one-time notice about the paid add-on.
+* Changed: a rule set whose saved condition this plugin does not check now says so in plain words, without naming the paid add-on.
+* Removed the "Paid add-on" row from the plugin's table on ZAMARTZ > Status (the add-on adds its own rows when it is installed).
+
 = 4.0.0 =
 
 The paid features move to a separate paid add-on. Your rule sets and your license are kept.
@@ -128,6 +141,9 @@ The paid features move to a separate paid add-on. Your rule sets and your licens
 * First version, replacing the legacy plugin WooCommerce Hide Billing Fields.
 
 == Upgrade Notice ==
+
+= 4.0.1 =
+New plugin images and better Checkout block accessibility. Changed: a rule set saved with an operator that does not fit its condition is no longer used at checkout until you choose an operator; earlier versions used it on every order (list conditions) or never (amount conditions). Your saved settings are not changed.
 
 = 4.0.0 =
 Paid features move to a separate paid add-on from zamartz.com; your rule sets and license are kept. Licensed sites: install the add-on before updating. "Stop other rules" now stops only when its own rule set applies.

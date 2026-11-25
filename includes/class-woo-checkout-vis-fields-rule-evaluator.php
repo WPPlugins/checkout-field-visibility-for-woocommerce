@@ -311,6 +311,11 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 	 *   chosen): it always qualifies, as it always applied before.
 	 * - A condition with no value (an amount left empty): it never
 	 *   qualifies, as version 2.0.0 skipped it.
+	 * - A condition whose operator needs choosing (none, or one that does
+	 *   not fit it: Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing()):
+	 *   it never qualifies until the owner chooses an operator; the settings
+	 *   screen and the Status screen say so. Before 4.0.1 a list condition
+	 *   with an amount operator qualified on every order.
 	 * - Otherwise: the condition is checked (condition_matches()).
 	 *
 	 * @since  4.0.0
@@ -329,6 +334,9 @@ class Woo_Checkout_Vis_Fields_Rule_Evaluator {
 			return false;
 		}
 		$operator = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'operator', $ruleset_key, '' );
+		if ( Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing( $condition, $operator ) ) {
+			return false;
+		}
 		return $this->condition_matches( $condition, is_string( $operator ) ? $operator : '', $condition_value );
 	}
 

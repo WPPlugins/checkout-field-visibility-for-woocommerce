@@ -300,7 +300,6 @@ class Woo_Checkout_Visibility_Settings {
 				'title'  => sprintf( __( '%s fields', 'checkout-field-visibility-for-woocommerce' ), $section_label ),
 				'fields' => array(
 					array(
-						/* translators: %s: billing or shipping. */
 						'title'             => 'shipping' === $section_type ? __( 'Hide shipping fields', 'checkout-field-visibility-for-woocommerce' ) : __( 'Hide billing fields', 'checkout-field-visibility-for-woocommerce' ),
 						'tooltip_desc'      => __( 'Turns this section\'s rule sets on or off at checkout.', 'checkout-field-visibility-for-woocommerce' ),
 						'type'              => 'toggle_switch',
@@ -313,6 +312,14 @@ class Woo_Checkout_Visibility_Settings {
 		);
 		return array_merge( $accordions, $this->ruleset_form->get_accordions( $section_type ) );
 	}
+
+	/**
+	 * Each section's stored conditions as they were when this save began (the conditions are saved before the operators).
+	 *
+	 * @since 4.0.1
+	 * @var array
+	 */
+	private static $conditions_before_save = array();
 
 	/**
 	 * A switch's saved value: "yes" or "no".
@@ -383,6 +390,17 @@ class Woo_Checkout_Visibility_Settings {
 	 *   _savable_list_values allow are written (the free plugin: none or the
 	 *   order total, the amount operators, an amount). Anything else posted
 	 *   keeps the stored value. Nothing stored is rewritten.
+	 * - A value posted exactly as stored is kept as stored, byte for byte
+	 *   (an amount such as " 20 " that the cleaning would trim). Nothing is
+	 *   decided by comparing cleaned values, so a cleared or changed value is
+	 *   always stored.
+	 * - An operator that does not fit the rule set's condition as saved
+	 *   (Woo_Checkout_Vis_Fields_Ruleset_Options::get_operators_for_condition())
+	 *   is stored empty, so a new condition never keeps the old one's
+	 *   operator (checkout does not use a rule set with a condition and no
+	 *   operator). Only a pair already stored that way and posted unchanged
+	 *   is kept (the screen shows it as not fitting; checkout treats it as
+	 *   4.0.0 did).
 	 * - Rule set priorities: of two equal ones, the earlier rule set's is
 	 *   cleared, as in version 2.0.0.
 	 *
@@ -404,28 +422,42 @@ class Woo_Checkout_Visibility_Settings {
 		$savable_operators  = (array) apply_filters( 'woo_checkout_vis_fields_savable_operators', Woo_Checkout_Vis_Fields_Ruleset_Options::AMOUNT_OPERATORS, $section_type );
 		$saves_list_values  = true === apply_filters( 'woo_checkout_vis_fields_savable_list_values', false, $section_type );
 
+		if ( 'conditions' === $setting ) {
+			// The conditions as they were before this save, for the operators saved next (get_operator_for_saved_condition()).
+			self::$conditions_before_save[ $section_type ] = $stored;
+		}
+
 		$cleaned = array();
 		foreach ( $value as $ruleset_key => $item ) {
 			if ( ! Woo_Checkout_Vis_Fields_Ruleset_Options::is_ruleset_key( $ruleset_key ) ) {
 				continue;
 			}
 			$ruleset_key  = (int) $ruleset_key;
-			$clean_value  = Woo_Checkout_Vis_Fields_Ruleset_Options::clean_ruleset_value( $setting, $item );
 			$stored_value = array_key_exists( $ruleset_key, $stored ) ? $stored[ $ruleset_key ] : '';
-
-			$is_allowed = true;
-			if ( 'conditions' === $setting ) {
-				$is_allowed = in_array( $clean_value, $savable_conditions, true );
-			} elseif ( 'operator' === $setting ) {
-				$is_allowed = '' === $clean_value || in_array( $clean_value, $savable_operators, true );
-			} elseif ( 'condition_subfield' === $setting ) {
-				$is_allowed = ! is_array( $clean_value ) || $saves_list_values;
+			if ( is_string( $item ) && is_string( $stored_value ) && $item === $stored_value ) {
+				$cleaned[ $ruleset_key ] = $stored_value; // Posted exactly as stored: left alone.
+			} else {
+				$clean_value = Woo_Checkout_Vis_Fields_Ruleset_Options::clean_ruleset_value( $setting, $item );
+				$is_allowed  = true;
+				if ( 'conditions' === $setting ) {
+					$is_allowed = in_array( $clean_value, $savable_conditions, true );
+				} elseif ( 'operator' === $setting ) {
+					$is_allowed = '' === $clean_value || in_array( $clean_value, $savable_operators, true );
+				} elseif ( 'condition_subfield' === $setting ) {
+					$is_allowed = ! is_array( $clean_value ) || $saves_list_values;
+				}
+				$cleaned[ $ruleset_key ] = $is_allowed ? $clean_value : $stored_value;
 			}
-			$cleaned[ $ruleset_key ] = $is_allowed ? $clean_value : $stored_value;
+			if ( 'operator' === $setting ) {
+				$cleaned[ $ruleset_key ] = self::get_operator_for_saved_condition( $section_type, $ruleset_key, $cleaned[ $ruleset_key ], $stored_value, $savable_conditions );
+			}
 		}
 
 		if ( 'rule_set_priority' === $setting ) {
 			$cleaned = self::clear_repeated_priorities( $cleaned );
+		}
+		if ( 'operator' === $setting ) {
+			unset( self::$conditions_before_save[ $section_type ] );
 		}
 
 		if ( true === apply_filters( 'woo_checkout_vis_fields_save_replaces_rulesets', false, $section_type ) ) {
@@ -435,6 +467,44 @@ class Woo_Checkout_Visibility_Settings {
 			$stored[ $ruleset_key ] = $clean_value;
 		}
 		return $stored;
+	}
+
+	/**
+	 * The operator a save stores for one rule set, given the condition the same save stores.
+	 *
+	 * The condition is the one posted with it, when it may be saved, or else the stored one. An operator that
+	 * fits that condition is stored; one that does not is stored empty, unless the stored pair is posted
+	 * unchanged (kept as it is: the screen shows it as not fitting, and checkout treats it as 4.0.0 did).
+	 *
+	 * @since  4.0.1
+	 * @param  string   $section_type       billing or shipping.
+	 * @param  int      $ruleset_key        The rule set.
+	 * @param  mixed    $operator           The operator this save would store.
+	 * @param  mixed    $stored_operator    The stored operator.
+	 * @param  string[] $savable_conditions The conditions this site may save.
+	 * @return mixed
+	 */
+	private static function get_operator_for_saved_condition( $section_type, $ruleset_key, $operator, $stored_operator, $savable_conditions ) {
+		$conditions_option = Woo_Checkout_Vis_Fields_Ruleset_Options::get_option_name( $section_type, 'conditions' );
+		$stored_conditions = isset( self::$conditions_before_save[ $section_type ] ) ? self::$conditions_before_save[ $section_type ] : get_option( $conditions_option );
+		$stored_condition  = is_array( $stored_conditions ) && isset( $stored_conditions[ $ruleset_key ] ) && is_string( $stored_conditions[ $ruleset_key ] ) ? $stored_conditions[ $ruleset_key ] : '';
+		$posted_form       = self::read_posted_form();
+		$condition         = $stored_condition;
+		if ( isset( $posted_form[ $conditions_option ] ) && is_array( $posted_form[ $conditions_option ] ) && array_key_exists( $ruleset_key, $posted_form[ $conditions_option ] ) ) {
+			$posted_condition = $posted_form[ $conditions_option ][ $ruleset_key ];
+			if ( ! ( is_string( $posted_condition ) && $posted_condition === $stored_condition ) ) {
+				$posted_condition = Woo_Checkout_Vis_Fields_Ruleset_Options::clean_ruleset_value( 'conditions', $posted_condition );
+				$condition        = in_array( $posted_condition, $savable_conditions, true ) ? $posted_condition : $stored_condition;
+			}
+		}
+
+		if ( '' === $condition || array() === Woo_Checkout_Vis_Fields_Ruleset_Options::get_operators_for_condition( $condition ) || Woo_Checkout_Vis_Fields_Ruleset_Options::operator_fits_condition( $condition, $operator ) ) {
+			return $operator;
+		}
+		if ( $condition === $stored_condition && $operator === $stored_operator ) {
+			return $operator;
+		}
+		return '';
 	}
 
 	/**
@@ -761,7 +831,7 @@ class Woo_Checkout_Visibility_Settings {
 		$image            = '<a href="' . esc_url( $settings_address ) . '"><img alt="' . esc_attr(
 			/* translators: %s: the plugin's name. */
 			sprintf( __( '%s settings', 'checkout-field-visibility-for-woocommerce' ), $this->plugin_display_name )
-		) . '" src="' . esc_url( $this->plugin_url['image_url'] . '/dashboard-default.png' ) . '"></a>';
+		) . '" src="' . esc_url( $this->plugin_url['image_url'] . '/dashboard-default.svg' ) . '" width="100" height="100"></a>';
 		$title            = '<a href="' . esc_url( $settings_address ) . '">' . esc_html( $this->plugin_display_name ) . '</a>';
 
 		$table_row_data[] = array(

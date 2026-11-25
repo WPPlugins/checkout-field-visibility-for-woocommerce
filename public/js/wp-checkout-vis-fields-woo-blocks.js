@@ -8,13 +8,30 @@
  * changes, the style element is rewritten, so a field hidden a moment ago
  * comes back and the other way round. The block draws every field that
  * could be hidden as optional, so a hidden field never blocks the order.
+ * display:none takes a hidden field out of the tab order and out of what
+ * assistive technology reads, not only out of sight.
  *
- * Reads the 'wc/store/cart' store by its name, never dispatches. The store
- * subscriber is cheap: it compares the extension data it last applied and
- * does nothing else when it is the same. Nothing here may throw: on any
- * problem the page keeps the style it has.
+ * - The cart store starts from a copy of the cart the browser kept from an
+ *   earlier visit, then fetches the cart. Until that first fetch has
+ *   finished (hasFinishedResolution( 'getCartData' ), as WooCommerce's own
+ *   blocks check it), only the page's own data is used; the first fetched
+ *   result is applied without a word.
+ * - After that, each change is told to screen readers once, in plain words
+ *   (wp.a11y.speak when WordPress loaded it, otherwise a polite region of
+ *   the plugin's own): which fields are no longer needed, which are needed
+ *   again.
+ * - Nothing is hidden under the shopper's cursor: a field, or a page part
+ *   (a whole section, the terms, "Create an account"), that holds the
+ *   element with focus stays until focus has left it. One delegated
+ *   focusin/focusout listener on the document watches while something is
+ *   held (WooCommerce redraws its inputs, so a listener on an input would
+ *   be lost), and is removed when nothing is.
  *
- * Data: zamartzCheckoutVisibility = { hiddenFields: { billing: [ keys ], shipping: [ keys ] }, hiddenParts: [ selectors ], namespace, styleId }.
+ * Reads the 'wc/store/cart' store by its name, never dispatches. Nothing
+ * here may throw: on any problem the page keeps the style it has.
+ *
+ * Data: zamartzCheckoutVisibility = { hiddenFields: { billing: [ keys ], shipping: [ keys ] }, hiddenParts: [ selectors ],
+ *       namespace, styleId, fieldLabels: { billing: { key: name } }, i18n: { fieldsHidden, fieldsShown, listJoiner } }.
  */
 ( function () {
 	'use strict';
@@ -25,13 +42,24 @@
 	}
 
 	var CART_STORE = 'wc/store/cart';
+	var SECTIONS = [ 'billing', 'shipping' ];
 	var FIELDS_HIDDEN_ON_THE_PAGE = [ 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'phone' ];
 	var SELECTOR_PATTERN = /^[A-Za-z0-9_\-.#\[\]="\/: >]+$/;
 	var STYLE_ID = config.styleId || 'zamartz-checkout-visibility-hiding';
+	var REGION_ID = STYLE_ID + '-announcements';
+	var labels = config.fieldLabels || {};
+	var texts = config.i18n || {};
 
 	var lastAppliedText = null;
+	/** The result the page should show (whatever focus holds back): { fields, parts }. */
+	var wanted = null;
+	/** What is hidden on the page now: { fields, parts }. */
+	var applied = null;
 	var lastExtension = null;
+	var isCartFetched = false;
 	var isApplying = false;
+	var isWatchingFocus = false;
+	var focusTimer = null;
 
 	function safely( action, fallback ) {
 		try {
@@ -53,22 +81,35 @@
 		return selectors;
 	}
 
-	/** The style text for a result: the same text the plugin prints (get_hiding_css()). */
-	function hidingCss( data ) {
-		var selectors = [];
+	/** A result's hidden fields and page parts, cleaned. */
+	function resultOf( data ) {
 		var hiddenFields = data && data.hiddenFields ? data.hiddenFields : {};
-		[ 'billing', 'shipping' ].forEach( function ( section ) {
+		var result = { fields: {}, parts: [] };
+		SECTIONS.forEach( function ( section ) {
 			var keys = Array.isArray( hiddenFields[ section ] ) ? hiddenFields[ section ] : [];
-			keys.forEach( function ( key ) {
-				if ( FIELDS_HIDDEN_ON_THE_PAGE.indexOf( key ) !== -1 ) {
-					selectors = selectors.concat( fieldSelectors( section, key ) );
-				}
+			result.fields[ section ] = keys.filter( function ( key ) {
+				return FIELDS_HIDDEN_ON_THE_PAGE.indexOf( key ) !== -1;
 			} );
 		} );
-		var parts = data && Array.isArray( data.hiddenParts ) ? data.hiddenParts : [];
-		parts.forEach( function ( selector ) {
-			if ( typeof selector === 'string' && selector.trim() !== '' && SELECTOR_PATTERN.test( selector ) && selectors.indexOf( selector.trim() ) === -1 ) {
-				selectors.push( selector.trim() );
+		( data && Array.isArray( data.hiddenParts ) ? data.hiddenParts : [] ).forEach( function ( selector ) {
+			if ( typeof selector === 'string' && selector.trim() !== '' && SELECTOR_PATTERN.test( selector ) && result.parts.indexOf( selector.trim() ) === -1 ) {
+				result.parts.push( selector.trim() );
+			}
+		} );
+		return result;
+	}
+
+	/** The style text for a result: the same text the plugin prints (get_hiding_css()). */
+	function hidingCss( result ) {
+		var selectors = [];
+		SECTIONS.forEach( function ( section ) {
+			result.fields[ section ].forEach( function ( key ) {
+				selectors = selectors.concat( fieldSelectors( section, key ) );
+			} );
+		} );
+		result.parts.forEach( function ( selector ) {
+			if ( selectors.indexOf( selector ) === -1 ) {
+				selectors.push( selector );
 			}
 		} );
 		return selectors.length ? selectors.join( ',' ) + '{display:none!important}' : '';
@@ -85,31 +126,189 @@
 		return element;
 	}
 
-	/** Rewrite the style element when the hiding changed. */
-	function applyData( data ) {
+	/** Whether the element with focus is inside something one of the selectors matches. */
+	function holdsFocus( selectors ) {
+		return safely( function () {
+			var focused = document.activeElement;
+			if ( ! focused || typeof focused.closest !== 'function' ) {
+				return false;
+			}
+			return selectors.some( function ( selector ) {
+				return focused.closest( selector ) !== null;
+			} );
+		}, false );
+	}
+
+	/** Whether the section's address form is on the page (with "use the same address" there is no billing form). */
+	function isFormOnPage( section ) {
+		return safely( function () {
+			return null !== document.getElementById( section ) || null !== document.querySelector( '.wc-block-checkout__' + section + '-fields' );
+		}, false );
+	}
+
+	/** Say something politely: through wp.a11y.speak when WordPress loaded it, otherwise through the plugin's own region. */
+	function speak( message ) {
 		safely( function () {
-			var text = hidingCss( data );
-			if ( text === lastAppliedText ) {
+			if ( window.wp && window.wp.a11y && typeof window.wp.a11y.speak === 'function' ) {
+				window.wp.a11y.speak( message, 'polite' );
 				return;
 			}
-			styleElement().textContent = text;
-			lastAppliedText = text;
+			var region = document.getElementById( REGION_ID );
+			if ( ! region ) {
+				region = document.createElement( 'div' );
+				region.id = REGION_ID;
+				region.className = 'screen-reader-text';
+				region.setAttribute( 'aria-live', 'polite' );
+				region.setAttribute( 'aria-atomic', 'true' );
+				// Visually hidden even where the theme has no screen-reader-text rule.
+				region.setAttribute( 'style', 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;' );
+				( document.body || document.head ).appendChild( region );
+			}
+			region.textContent = message;
 		} );
 	}
 
-	/** The plugin's data in the current cart, or null. */
+	/** Tell screen readers which fields went away and which came back between two results. */
+	function announceChange( before, after ) {
+		var hidden = [];
+		var shown = [];
+		SECTIONS.forEach( function ( section ) {
+			if ( ! isFormOnPage( section ) ) {
+				return;
+			}
+			var names = labels[ section ] || {};
+			after.fields[ section ].forEach( function ( key ) {
+				if ( before.fields[ section ].indexOf( key ) === -1 && names[ key ] ) {
+					hidden.push( names[ key ] );
+				}
+			} );
+			before.fields[ section ].forEach( function ( key ) {
+				if ( after.fields[ section ].indexOf( key ) === -1 && names[ key ] ) {
+					shown.push( names[ key ] );
+				}
+			} );
+		} );
+		var joiner = typeof texts.listJoiner === 'string' ? texts.listJoiner : ', ';
+		var sentences = [];
+		if ( hidden.length && typeof texts.fieldsHidden === 'string' ) {
+			sentences.push( texts.fieldsHidden.replace( '%s', hidden.join( joiner ) ) );
+		}
+		if ( shown.length && typeof texts.fieldsShown === 'string' ) {
+			sentences.push( texts.fieldsShown.replace( '%s', shown.join( joiner ) ) );
+		}
+		if ( sentences.length ) {
+			speak( sentences.join( ' ' ) );
+		}
+	}
+
+	/** Watch focus with one delegated listener on the document, only while something is held. */
+	function onFocusChange() {
+		if ( focusTimer ) {
+			return;
+		}
+		// Focus has not settled during focusout; look once it has.
+		focusTimer = setTimeout( function () {
+			focusTimer = null;
+			applyWanted();
+		}, 0 );
+	}
+
+	function watchFocus( isNeeded ) {
+		safely( function () {
+			if ( isNeeded && ! isWatchingFocus ) {
+				document.addEventListener( 'focusout', onFocusChange, true );
+				document.addEventListener( 'focusin', onFocusChange, true );
+				isWatchingFocus = true;
+			} else if ( ! isNeeded && isWatchingFocus ) {
+				document.removeEventListener( 'focusout', onFocusChange, true );
+				document.removeEventListener( 'focusin', onFocusChange, true );
+				isWatchingFocus = false;
+			}
+		} );
+	}
+
+	/** Write what is wanted, holding back any field or part that is newly hidden and holds focus. Silent. */
+	function applyWanted() {
+		safely( function () {
+			if ( ! wanted ) {
+				return;
+			}
+			var isHolding = false;
+			var shown = { fields: {}, parts: [] };
+			SECTIONS.forEach( function ( section ) {
+				shown.fields[ section ] = wanted.fields[ section ].filter( function ( key ) {
+					var isNewlyHidden = ! applied || applied.fields[ section ].indexOf( key ) === -1;
+					if ( applied && isNewlyHidden && holdsFocus( fieldSelectors( section, key ) ) ) {
+						isHolding = true;
+						return false;
+					}
+					return true;
+				} );
+			} );
+			shown.parts = wanted.parts.filter( function ( selector ) {
+				var isNewlyHidden = ! applied || applied.parts.indexOf( selector ) === -1;
+				if ( applied && isNewlyHidden && holdsFocus( [ selector ] ) ) {
+					isHolding = true;
+					return false;
+				}
+				return true;
+			} );
+
+			var text = hidingCss( shown );
+			if ( text !== lastAppliedText ) {
+				styleElement().textContent = text;
+				lastAppliedText = text;
+			}
+			applied = shown;
+			watchFocus( isHolding );
+		} );
+	}
+
+	/**
+	 * Take a new result: announce the change (when asked) at once, the held parts included, then apply it.
+	 *
+	 * @param {Object}  data        The result (page data or the cart's extension data).
+	 * @param {boolean} isAnnounced Whether to tell screen readers (not for the page's own data or the first fetched cart).
+	 */
+	function takeResult( data, isAnnounced ) {
+		safely( function () {
+			var next = resultOf( data );
+			if ( isAnnounced && wanted ) {
+				announceChange( wanted, next );
+			}
+			wanted = next;
+			applyWanted();
+		} );
+	}
+
+	/** Whether the cart store has finished fetching the cart (it starts from a copy kept from an earlier visit). */
+	function hasFetchedCart( cart ) {
+		if ( typeof cart.hasFinishedResolution !== 'function' ) {
+			return true;
+		}
+		return true === cart.hasFinishedResolution( 'getCartData' );
+	}
+
+	/** The plugin's data in the fetched cart, or null (also while the first fetch is still running). */
 	function cartExtension() {
 		return safely( function () {
 			var data = window.wp && window.wp.data ? window.wp.data : null;
 			var cart = data && typeof data.select === 'function' ? data.select( CART_STORE ) : null;
-			var cartData = cart && typeof cart.getCartData === 'function' ? cart.getCartData() : null;
+			if ( ! cart || typeof cart.getCartData !== 'function' ) {
+				return null;
+			}
+			// Asking for the cart starts its fetch, as WooCommerce's own blocks do.
+			var cartData = cart.getCartData();
+			if ( ! hasFetchedCart( cart ) ) {
+				return null;
+			}
 			var extensions = cartData && cartData.extensions ? cartData.extensions : null;
 			var extension = extensions ? extensions[ config.namespace ] : null;
 			return extension && typeof extension === 'object' && extension.hiddenFields ? extension : null;
 		}, null );
 	}
 
-	/** On a store change: apply the cart's result when it is a new one. */
+	/** On a store change: apply the fetched cart's result when it is a new one. */
 	function followCart() {
 		if ( isApplying ) {
 			return;
@@ -119,7 +318,8 @@
 			var extension = cartExtension();
 			if ( extension && extension !== lastExtension ) {
 				lastExtension = extension;
-				applyData( extension );
+				takeResult( extension, isCartFetched );
+				isCartFetched = true;
 			}
 		} catch ( error ) {
 			// Keep the style as it is.
@@ -134,7 +334,7 @@
 			var element = document.getElementById( STYLE_ID );
 			return element ? element.textContent : null;
 		}, null );
-		applyData( config );
+		takeResult( config, false );
 		followCart();
 		safely( function () {
 			var data = window.wp && window.wp.data ? window.wp.data : null;

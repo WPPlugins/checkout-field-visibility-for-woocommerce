@@ -108,10 +108,51 @@ class Woo_Checkout_Admin_Status {
 					self::get_status_row( __( 'Hide Shipping Fields', 'checkout-field-visibility-for-woocommerce' ), Woo_Checkout_Vis_Fields_Ruleset_Options::is_section_on( 'shipping' ) ? $on : $off ),
 					self::get_status_row( __( 'Billing rule sets saved', 'checkout-field-visibility-for-woocommerce' ), (string) count( Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( 'billing' ) ) ),
 					self::get_status_row( __( 'Shipping rule sets saved', 'checkout-field-visibility-for-woocommerce' ), (string) count( Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( 'shipping' ) ) ),
-					self::get_status_row( __( 'Paid add-on', 'checkout-field-visibility-for-woocommerce' ), defined( 'WOO_CHECKOUT_PAID_ADD_ON_VERSION' ) ? __( 'Active', 'checkout-field-visibility-for-woocommerce' ) : __( 'Not active', 'checkout-field-visibility-for-woocommerce' ) ),
 				),
 			),
 		);
+
+		$waiting_labels = array(
+			'billing'  => __( 'Billing rule sets not used until an operator is chosen', 'checkout-field-visibility-for-woocommerce' ),
+			'shipping' => __( 'Shipping rule sets not used until an operator is chosen', 'checkout-field-visibility-for-woocommerce' ),
+		);
+		foreach ( $waiting_labels as $section_type => $label ) {
+			$waiting = self::count_rulesets_needing_an_operator( $section_type );
+			if ( $waiting > 0 ) {
+				$status_settings_array[ self::STATUS_TABLE_KEY ]['table_section_array']['row_data'][] = self::get_status_row( $label, (string) $waiting );
+			}
+		}
 		return $status_settings_array;
+	}
+
+	/**
+	 * How many of a section's rule sets checkout would check but does not use, because their operator needs
+	 * choosing (Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing()). Only rule sets whose condition
+	 * this site checks count; a kept condition it does not check is not used for that reason instead.
+	 *
+	 * @since  4.0.1
+	 * @param  string $section_type billing or shipping.
+	 * @return int
+	 */
+	public static function count_rulesets_needing_an_operator( $section_type ) {
+		$form_data    = Woo_Checkout_Vis_Fields_Ruleset_Options::load_section( $section_type );
+		$ruleset_keys = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_keys( $section_type, $form_data );
+		if ( empty( $ruleset_keys ) ) {
+			return 0;
+		}
+		// The same rule sets checkout checks (the free plugin: the first only).
+		$checked = apply_filters( 'woo_checkout_vis_fields_rulesets_to_check', array( $ruleset_keys[0] ), $section_type, $form_data, $ruleset_keys );
+		$count   = 0;
+		foreach ( array_unique( array_map( 'intval', (array) $checked ) ) as $ruleset_key ) {
+			if ( ! in_array( $ruleset_key, $ruleset_keys, true ) ) {
+				continue;
+			}
+			$condition = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'conditions', $ruleset_key, '' );
+			$operator  = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'operator', $ruleset_key, '' );
+			if ( is_string( $condition ) && Woo_Checkout_Vis_Fields_Ruleset_Form::is_condition_available( $condition ) && Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing( $condition, $operator ) ) {
+				++$count;
+			}
+		}
+		return $count;
 	}
 }

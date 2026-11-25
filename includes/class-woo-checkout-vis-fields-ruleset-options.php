@@ -129,6 +129,68 @@ class Woo_Checkout_Vis_Fields_Ruleset_Options {
 	const LIST_OPERATORS = array( 'is', 'is_not', 'contains', 'not_contain' );
 
 	/**
+	 * The operators that fit a condition: amount operators for an amount, "is" and "is not" for roles,
+	 * "contains" and "does not contain" for products, categories, variations and coupons.
+	 *
+	 * With no condition every operator is accepted (none is used). A condition this list does not know gets none.
+	 *
+	 * @since  4.0.1
+	 * @param  string $condition The condition, such as order_total.
+	 * @return string[]
+	 */
+	public static function get_operators_for_condition( $condition ) {
+		if ( '' === $condition ) {
+			return array_merge( self::AMOUNT_OPERATORS, self::LIST_OPERATORS );
+		}
+		if ( in_array( $condition, array( 'order_total', 'order_subtotal', 'shipping_amount', 'tax_amount' ), true ) ) {
+			return self::AMOUNT_OPERATORS;
+		}
+		if ( 'customer_roles' === $condition ) {
+			return array( 'is', 'is_not' );
+		}
+		if ( in_array( $condition, array( 'product_in_cart', 'product_variations', 'product_categories', 'coupon_applied' ), true ) ) {
+			return array( 'contains', 'not_contain' );
+		}
+		return array();
+	}
+
+	/**
+	 * Whether a rule set's condition and operator can be used: the one place that decides it.
+	 *
+	 * Not usable while the operator needs choosing: a condition with no operator, or with an operator that does
+	 * not fit it (an amount compared with "is not", a list of roles or coupons with "greater than"). Such a rule
+	 * set is not used at checkout until the owner chooses an operator; nothing stored is guessed or rewritten.
+	 * No condition, or a condition this list does not know (another plugin's), is left to the condition check.
+	 *
+	 * @since  4.0.1
+	 * @param  mixed $condition The stored condition.
+	 * @param  mixed $operator  The stored operator.
+	 * @return bool
+	 */
+	public static function operator_needs_choosing( $condition, $operator ) {
+		if ( ! is_string( $condition ) || '' === $condition ) {
+			return false;
+		}
+		if ( ! is_string( $operator ) || '' === $operator ) {
+			return true;
+		}
+		$fitting = self::get_operators_for_condition( $condition );
+		return array() !== $fitting && ! in_array( $operator, $fitting, true );
+	}
+
+	/**
+	 * Whether an operator fits a condition (see get_operators_for_condition()).
+	 *
+	 * @since  4.0.1
+	 * @param  string $condition The condition.
+	 * @param  mixed  $operator  The operator.
+	 * @return bool
+	 */
+	public static function operator_fits_condition( $condition, $operator ) {
+		return is_string( $operator ) && in_array( $operator, self::get_operators_for_condition( (string) $condition ), true );
+	}
+
+	/**
 	 * The kinds of message a rule set can show.
 	 *
 	 * @since 4.0.0
@@ -373,8 +435,8 @@ class Woo_Checkout_Vis_Fields_Ruleset_Options {
 			case 'message_type':
 				return in_array( $value, self::MESSAGE_TYPES, true ) ? $value : '';
 			case 'message':
-				// Simple HTML a WooCommerce notice may hold, nothing else.
-				return is_string( $value ) ? trim( wp_kses_post( $value ) ) : '';
+				// Simple HTML a WooCommerce notice may hold, nothing else. Browsers post line breaks as CR LF; they are stored as LF.
+				return is_string( $value ) ? trim( wp_kses_post( str_replace( "\r\n", "\n", $value ) ) ) : '';
 		}
 		return '';
 	}

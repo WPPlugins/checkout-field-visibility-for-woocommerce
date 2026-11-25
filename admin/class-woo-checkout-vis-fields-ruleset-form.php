@@ -136,6 +136,88 @@ class Woo_Checkout_Vis_Fields_Ruleset_Form {
 	}
 
 	/**
+	 * An operator's name, for people. A name this plugin does not know is shown as stored.
+	 *
+	 * @since  4.0.1
+	 * @param  string $operator The stored operator.
+	 * @return string
+	 */
+	public static function get_operator_label( $operator ) {
+		$labels = self::get_amount_operator_choices() + array(
+			'is'          => __( 'Is', 'checkout-field-visibility-for-woocommerce' ),
+			'is_not'      => __( 'Is not', 'checkout-field-visibility-for-woocommerce' ),
+			'contains'    => __( 'Contains', 'checkout-field-visibility-for-woocommerce' ),
+			'not_contain' => __( 'Does not contain', 'checkout-field-visibility-for-woocommerce' ),
+		);
+		return isset( $labels[ $operator ] ) ? $labels[ $operator ] : (string) $operator;
+	}
+
+	/**
+	 * An operator select's choices with the stored operator in them, so the select shows what is stored.
+	 *
+	 * A select shows its first choice when the stored value is not among them, and a save would then store that
+	 * choice. So a stored operator that is not a choice (none, or one that belongs to another condition) is put
+	 * first and chosen: "Choose an operator" for none, or its name marked as not fitting. Saving it unchanged
+	 * keeps it. get_operator_note() says what that means.
+	 *
+	 * @since  4.0.1
+	 * @param  array  $choices         Operator => name, for the condition.
+	 * @param  mixed  $stored_operator The stored operator.
+	 * @param  string $condition       The stored condition.
+	 * @return array
+	 */
+	public static function get_operator_choices_with_stored( $choices, $stored_operator, $condition ) {
+		if ( ! is_string( $stored_operator ) || array_key_exists( $stored_operator, $choices ) ) {
+			return $choices;
+		}
+		if ( '' === $stored_operator ) {
+			return array( '' => __( 'Choose an operator', 'checkout-field-visibility-for-woocommerce' ) ) + $choices;
+		}
+		$label = self::get_operator_label( $stored_operator );
+		if ( '' !== (string) $condition ) {
+			/* translators: %s: an operator's name, such as "Is not". */
+			$label = sprintf( __( '%s (does not fit)', 'checkout-field-visibility-for-woocommerce' ), $label );
+		}
+		return array( $stored_operator => $label ) + $choices;
+	}
+
+	/**
+	 * What the saved operator means, in plain words, when it needs choosing
+	 * (Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing()); '' otherwise.
+	 *
+	 * @since  4.0.1
+	 * @param  string $condition       The stored condition.
+	 * @param  mixed  $stored_operator The stored operator.
+	 * @return string Plain text.
+	 */
+	public static function get_operator_note( $condition, $stored_operator ) {
+		if ( ! Woo_Checkout_Vis_Fields_Ruleset_Options::operator_needs_choosing( $condition, $stored_operator ) ) {
+			return '';
+		}
+		$condition_names = Woo_Checkout_Vis_Fields_Ruleset_Options::get_condition_names();
+		$condition_name  = isset( $condition_names[ $condition ] ) ? $condition_names[ $condition ] : (string) $condition;
+		if ( ! is_string( $stored_operator ) || '' === $stored_operator ) {
+			/* translators: %s: the condition's name, such as "Customer roles". */
+			return sprintf( __( 'No operator is saved for the condition "%s". This rule set is not used at checkout until you choose an operator.', 'checkout-field-visibility-for-woocommerce' ), $condition_name );
+		}
+		/* translators: 1: an operator's name, such as "Greater than", 2: the condition's name, such as "Customer roles". */
+		return sprintf( __( 'The saved operator "%1$s" does not fit the condition "%2$s". This rule set is not used at checkout until you choose an operator.', 'checkout-field-visibility-for-woocommerce' ), self::get_operator_label( $stored_operator ), $condition_name );
+	}
+
+	/**
+	 * get_operator_note() as a paragraph for under the operator select, or ''.
+	 *
+	 * @since  4.0.1
+	 * @param  string $condition       The stored condition.
+	 * @param  mixed  $stored_operator The stored operator.
+	 * @return string HTML.
+	 */
+	public static function get_operator_note_html( $condition, $stored_operator ) {
+		$note = self::get_operator_note( $condition, $stored_operator );
+		return '' === $note ? '' : '<p class="description zamartz-field-note woo-checkout-operator-note">' . esc_html( $note ) . '</p>';
+	}
+
+	/**
 	 * The checkbox choices of a row of fields to hide.
 	 *
 	 * @since  4.0.0
@@ -258,18 +340,33 @@ class Woo_Checkout_Vis_Fields_Ruleset_Form {
 		$condition = is_string( $condition ) ? $condition : '';
 
 		if ( ! self::is_condition_available( $condition ) ) {
-			$names                    = Woo_Checkout_Vis_Fields_Ruleset_Options::get_condition_names();
+			$names          = Woo_Checkout_Vis_Fields_Ruleset_Options::get_condition_names();
+			$condition_name = isset( $names[ $condition ] ) ? $names[ $condition ] : $condition;
+			$kept_note      = esc_html(
+				sprintf(
+					/* translators: %s: the condition's name, such as "Coupon is applied". */
+					__( 'This rule set uses the condition "%s", which this plugin does not check. It is kept as saved and is not used at checkout.', 'checkout-field-visibility-for-woocommerce' ),
+					$condition_name
+				)
+			);
+			/**
+			 * The note of a rule set whose stored condition this site cannot change (simple HTML).
+			 *
+			 * The free plugin's note names no add-on, license or link. The paid
+			 * add-on, installed without an active license, gives its own note
+			 * with "Activate your license to use this." and the link.
+			 *
+			 * @since 4.0.1
+			 * @param string $kept_note      The note, as HTML.
+			 * @param string $condition      The stored condition.
+			 * @param string $condition_name Its name.
+			 */
+			$kept_note                = apply_filters( 'woo_checkout_vis_fields_kept_condition_note', $kept_note, $condition, $condition_name );
 			$rows['condition_notice'] = array(
 				'title'              => __( 'Condition', 'checkout-field-visibility-for-woocommerce' ),
 				'type'               => '',
 				'section_class'      => 'zamartz-bordered',
-				'additional_content' => '<p class="description woo-checkout-condition-kept">' . esc_html(
-					sprintf(
-						/* translators: %s: the condition's name, such as "Coupon is applied". */
-						__( 'This rule set uses the condition "%s", which the paid add-on checks. It is kept as saved, and this rule set is not used at checkout until the paid add-on is active.', 'checkout-field-visibility-for-woocommerce' ),
-						isset( $names[ $condition ] ) ? $names[ $condition ] : $condition
-					)
-				) . '</p>',
+				'additional_content' => '<p class="description woo-checkout-condition-kept">' . wp_kses_post( (string) $kept_note ) . '</p>',
 			);
 		} else {
 			$operator               = Woo_Checkout_Vis_Fields_Ruleset_Options::get_ruleset_value( $form_data, $section_type, 'operator', $ruleset_key, '' );
@@ -291,9 +388,12 @@ class Woo_Checkout_Vis_Fields_Ruleset_Form {
 				__( 'How the order total is compared with the amount.', 'checkout-field-visibility-for-woocommerce' ),
 				self::PREFIX . $section_type . '_operator',
 				$ruleset_key,
-				self::get_amount_operator_choices(),
+				self::get_operator_choices_with_stored( self::get_amount_operator_choices(), $operator, is_string( $condition ) ? $condition : '' ),
 				is_string( $operator ) ? $operator : '',
-				array( 'section_class' => 'woo-checkout-form-operator' )
+				array(
+					'section_class' => 'woo-checkout-form-operator',
+					'note_html'     => self::get_operator_note_html( is_string( $condition ) ? $condition : '', $operator ),
+				)
 			);
 			$rows['condition_value'] = array(
 				'title'           => __( 'Amount', 'checkout-field-visibility-for-woocommerce' ),
