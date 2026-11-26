@@ -109,7 +109,7 @@ class Wp_Woo_Main_Zamartz_Admin
 		 * Zamartz admin version
 		 */
 		if (!defined('WP_ZAMARTZ_ADMIN_VERSION')) {
-			define('WP_ZAMARTZ_ADMIN_VERSION', '2.4.3');
+			define('WP_ZAMARTZ_ADMIN_VERSION', '2.4.4');
 		}
 		$this->zamartz_path = dirname(__FILE__);
 		$this->zamartz_url = plugins_url(basename(dirname(__FILE__, 3))) . '/admin/zamartz/';

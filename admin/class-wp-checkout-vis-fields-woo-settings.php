@@ -639,6 +639,14 @@ class Woo_Checkout_Visibility_Settings {
 	private function render_fallback_section( $section_type ) {
 		$GLOBALS['hide_save_button'] = true;
 
+		/*
+		 * The stored section switch, for an older shared admin's template: it draws a toggle from its input_value or
+		 * from form_data, never from the option itself (2.4.0 and later read the option). Without it the switch was
+		 * drawn off, and the next save stored "no" and turned the section off (since 4.0.3).
+		 */
+		$switch_name = Woo_Checkout_Vis_Fields_Ruleset_Options::get_section_switch_option_name( $section_type );
+		$form_data   = array( $switch_name => 'yes' === get_option( $switch_name ) ? 'yes' : 'no' );
+
 		ob_start();
 		foreach ( $this->get_section_accordions( $section_type ) as $accordion_id => $accordion ) {
 			$this->generate_accordion_html(
@@ -651,7 +659,7 @@ class Woo_Checkout_Visibility_Settings {
 				),
 				$accordion['fields'],
 				array(
-					'form_data'    => array(),
+					'form_data'    => $form_data,
 					'section_type' => '',
 				)
 			);
@@ -772,7 +780,21 @@ class Woo_Checkout_Visibility_Settings {
 	 */
 	public static function read_posted_form() {
 		// The shared admin (2.4.0 and later, which this plugin ships) reads and cleans the serialized form.
-		return function_exists( 'get_zamartz_posted_form_data' ) ? (array) get_zamartz_posted_form_data() : array();
+		if ( function_exists( 'get_zamartz_posted_form_data' ) ) {
+			return (array) get_zamartz_posted_form_data();
+		}
+		/*
+		 * An older shared admin won (another ZAMARTZ plugin loaded its copy first) and has no reader: read the form
+		 * here, as the shared reader does (since 4.0.3; 4.0.2 read nothing, so every save was refused). The form is
+		 * URL-encoded by the script, so it holds no tags. The caller checks the capability and the nonce in the form
+		 * before anything is used, and each value is cleaned before it is saved.
+		 */
+		$serialized_form = filter_input( INPUT_POST, 'form_data', FILTER_UNSAFE_RAW );
+		$form_fields     = array();
+		if ( is_string( $serialized_form ) ) {
+			parse_str( wp_strip_all_tags( $serialized_form ), $form_fields ); // filter_input() reads the raw request: no slashes added.
+		}
+		return is_array( $form_fields ) ? $form_fields : array();
 	}
 
 	/**

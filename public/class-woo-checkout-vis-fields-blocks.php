@@ -95,6 +95,14 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	const STYLE_HANDLE = 'zamartz-checkout-visibility-hiding';
 
 	/**
+	 * Matches the Checkout block while it draws the billing form (not with "Use same address for billing" ticked).
+	 *
+	 * @since 4.0.3
+	 * @var string
+	 */
+	const BILLING_FORM_DRAWN = '.wc-block-checkout:has(.wc-block-checkout__billing-fields)';
+
+	/**
 	 * The id of that style element: WordPress prints a handle's inline style as <style id="<handle>-inline-css">.
 	 * Since 4.0.2 (before: zamartz-checkout-visibility-hiding, printed by the plugin itself).
 	 *
@@ -160,6 +168,16 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	private static $possibly_hidden_fields = null;
 
 	/**
+	 * The site (blog id) on which this request started drawing a Checkout block that the page content and the
+	 * template did not show (a template part, a synced pattern, a widget area, a shortcode or page builder that
+	 * renders blocks), or 0. Kept by site, so a block drawn for another site (after switch_to_blog()) does not count.
+	 *
+	 * @since 4.0.3
+	 * @var int
+	 */
+	private static $checkout_block_drawn_on_site = 0;
+
+	/**
 	 * Register the Checkout block hooks.
 	 *
 	 * @since 2.0.0
@@ -170,6 +188,7 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		$this->plugin_url          = $core_instance->plugin_url;
 
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_blocks_assets' ), 20 );
+		add_filter( 'render_block_data', array( $this, 'notice_checkout_block_being_drawn' ) );
 		add_filter( 'woocommerce_get_country_locale', array( $this, 'filter_country_locale' ), 20 );
 		add_filter( 'woocommerce_get_country_locale_base', array( $this, 'filter_country_locale_base' ), 20 );
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'validate_store_api_checkout' ), 5, 2 );
@@ -251,6 +270,12 @@ class Woo_Checkout_Vis_Fields_Blocks {
 				'context'     => array( 'view', 'edit' ),
 				'readonly'    => true,
 			),
+			'shippingFieldsHiddenWithBillingForm' => array(
+				'description' => __( 'The shipping fields hidden only while the billing form is shown.', 'checkout-field-visibility-for-woocommerce' ),
+				'type'        => 'array',
+				'context'     => array( 'view', 'edit' ),
+				'readonly'    => true,
+			),
 		);
 	}
 
@@ -272,11 +297,82 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		if ( ! function_exists( 'has_block' ) || ( function_exists( 'is_admin' ) && is_admin() ) ) {
 			return false;
 		}
+		if ( 0 !== self::$checkout_block_drawn_on_site && self::get_site_id() === self::$checkout_block_drawn_on_site ) {
+			return true;
+		}
 		global $post, $_wp_current_template_content;
 		if ( function_exists( 'is_singular' ) && is_singular() && $post instanceof WP_Post && has_block( 'woocommerce/checkout', $post ) ) {
 			return true;
 		}
 		return is_string( $_wp_current_template_content ) && '' !== $_wp_current_template_content && has_block( 'woocommerce/checkout', $_wp_current_template_content );
+	}
+
+	/**
+	 * Notice the Checkout block being drawn on a page that did not show it in its content or template. Hooked to render_block_data.
+	 *
+	 * WordPress filters every block's data just before drawing it, wherever the block comes from: a template part, a
+	 * synced pattern, a widget area, or a shortcode or page builder that renders blocks. From then on this request
+	 * counts as a Checkout block page (page_shows_checkout_block()): the field setup WooCommerce builds while it draws
+	 * the block gets the rules, and the script, the hiding style and the add-on's part (the action
+	 * woo_checkout_vis_fields_block_checkout_found) are enqueued. WordPress prints scripts and styles enqueued after
+	 * the head in the footer, before WooCommerce's own block scripts run, so nothing hidden shows first.
+	 *
+	 * Not in the admin, an Ajax, REST or cron request, or a feed: nothing enqueued there is printed, and WooCommerce's
+	 * own scripts are not there either, so the block cannot run in that output. Kept for the site being drawn.
+	 *
+	 * @since  4.0.3
+	 * @param  array $parsed_block The block about to be drawn.
+	 * @return array The block, unchanged.
+	 */
+	public function notice_checkout_block_being_drawn( $parsed_block ) {
+		if ( ! is_array( $parsed_block ) || ! isset( $parsed_block['blockName'] ) || 'woocommerce/checkout' !== $parsed_block['blockName'] || self::get_site_id() === self::$checkout_block_drawn_on_site ) {
+			return $parsed_block;
+		}
+		if ( ( function_exists( 'is_admin' ) && is_admin() ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) || ( function_exists( 'is_feed' ) && is_feed() ) ) {
+			return $parsed_block;
+		}
+		if ( function_exists( 'ms_is_switched' ) && ms_is_switched() ) {
+			return $parsed_block; // Drawn for another site; this request's page is not that site's.
+		}
+		$was_known                          = self::is_block_checkout();
+		self::$checkout_block_drawn_on_site = self::get_site_id();
+		if ( $was_known ) {
+			return $parsed_block;
+		}
+		// Worked out again for a Checkout block page: the result, and the field setup WooCommerce may have built already.
+		self::forget_checkout_payload();
+		if ( function_exists( 'WC' ) && WC() && isset( WC()->countries ) && is_object( WC()->countries ) && property_exists( WC()->countries, 'locale' ) ) {
+			WC()->countries->locale = array();
+		}
+		if ( did_action( 'wp_enqueue_scripts' ) && ! wp_script_is( self::SCRIPT_HANDLE, 'enqueued' ) ) {
+			$this->enqueue_blocks_assets();
+			/**
+			 * The Checkout block was found while the page was drawn, after the scripts were enqueued: enqueue what goes with it.
+			 *
+			 * @since 4.0.3
+			 */
+			do_action( 'woo_checkout_vis_fields_block_checkout_found' );
+		}
+		return $parsed_block;
+	}
+
+	/**
+	 * Forget that this request drew a Checkout block (for tests, which run many requests in one).
+	 *
+	 * @since 4.0.3
+	 */
+	public static function forget_drawn_checkout_block() {
+		self::$checkout_block_drawn_on_site = 0;
+	}
+
+	/**
+	 * The current site's id (1 on a single site).
+	 *
+	 * @since  4.0.3
+	 * @return int
+	 */
+	private static function get_site_id() {
+		return function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 1;
 	}
 
 	/**
@@ -320,11 +416,20 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	/**
 	 * Whether this is a request to WooCommerce's Store API, which the Checkout block uses to place the order.
 	 *
+	 * WooCommerce's own is_store_api_request() looks for "/wp-json/wc/store/" in the address only. On a site with
+	 * plain permalinks the Checkout block sends ?rest_route=/wc/store/...; since 4.0.3 that counts too, read from
+	 * the route WordPress parsed for the REST request (before, the rules were not applied to those orders, so a
+	 * hidden field was still asked for and the order refused).
+	 *
 	 * @since  4.0.0
 	 * @return bool
 	 */
 	public static function is_store_api_request() {
-		return function_exists( 'WC' ) && WC() && method_exists( WC(), 'is_store_api_request' ) && WC()->is_store_api_request();
+		if ( function_exists( 'WC' ) && WC() && method_exists( WC(), 'is_store_api_request' ) && WC()->is_store_api_request() ) {
+			return true;
+		}
+		$route = isset( $GLOBALS['wp'] ) && is_object( $GLOBALS['wp'] ) && isset( $GLOBALS['wp']->query_vars['rest_route'] ) && is_string( $GLOBALS['wp']->query_vars['rest_route'] ) ? $GLOBALS['wp']->query_vars['rest_route'] : '';
+		return 0 === strpos( ltrim( $route, '/' ), 'wc/store/' );
 	}
 
 	/**
@@ -593,11 +698,53 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		}
 		$states  = self::get_field_states();
 		$is_page = ! self::is_store_api_request();
+		// The Checkout block sets each field up from WooCommerce's defaults and the address country's own entry only
+		// (not the default entry), so every country a shopper can choose gets the change: since 4.0.3. Before, a field
+		// hidden on the page stayed required for an address in a country with no entry of its own for that field
+		// (such as Last name for the United Kingdom when the shop's base is the United States), and the order could
+		// not be placed.
+		foreach ( self::get_checkout_countries() as $country_code ) {
+			if ( ! isset( $locale[ $country_code ] ) && ! self::is_base_country( $country_code ) ) {
+				$locale[ $country_code ] = array();
+			}
+		}
 		foreach ( $locale as $country_code => $entry ) {
 			self::remember_original_requirements( (string) $country_code, $entry );
-			$locale[ $country_code ] = self::apply_states_to_locale_entry( $entry, false, $states, $is_page );
+			$locale[ $country_code ] = self::apply_states_to_locale_entry( $entry, true, $states, $is_page );
 		}
 		return $locale;
+	}
+
+	/**
+	 * Whether a country is the shop's base country. With no entry of its own, WooCommerce gives the base country a copy
+	 * of the default entry after this filter, with every woocommerce_get_country_locale_default change in it (and the
+	 * base filter, which this plugin uses too, then applies to it): an empty entry added here would stop that copy.
+	 *
+	 * @since  4.0.3
+	 * @param  string $country_code The country.
+	 * @return bool
+	 */
+	public static function is_base_country( $country_code ) {
+		return function_exists( 'WC' ) && WC() && isset( WC()->countries ) && is_object( WC()->countries ) && method_exists( WC()->countries, 'get_base_country' ) && WC()->countries->get_base_country() === $country_code;
+	}
+
+	/**
+	 * The countries a shopper can choose in an address form: the store's billing and shipping countries.
+	 *
+	 * @since  4.0.3
+	 * @return string[]
+	 */
+	public static function get_checkout_countries() {
+		if ( ! function_exists( 'WC' ) || ! WC() || ! isset( WC()->countries ) || ! is_object( WC()->countries ) ) {
+			return array();
+		}
+		$countries = array();
+		foreach ( array( 'get_allowed_countries', 'get_shipping_countries' ) as $method ) {
+			if ( method_exists( WC()->countries, $method ) ) {
+				$countries = array_merge( $countries, array_keys( (array) WC()->countries->$method() ) );
+			}
+		}
+		return array_values( array_unique( array_map( 'strval', $countries ) ) );
 	}
 
 	/**
@@ -662,7 +809,45 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		$data                 = is_array( $data ) ? $data : array();
 		$data['hiddenFields'] = $hidden_fields;
 		$data['hiddenParts']  = self::clean_selectors( isset( $data['hiddenParts'] ) ? $data['hiddenParts'] : array() );
+		// Since 4.0.3: shipping fields hidden only while the billing form is drawn (see get_shipping_fields_hidden_with_billing_form()).
+		$data['shippingFieldsHiddenWithBillingForm'] = self::get_shipping_fields_hidden_with_billing_form( $hidden_fields, $payload );
 		return $data;
+	}
+
+	/**
+	 * The shipping fields the page hides only while the billing form is drawn: hidden in shipping, not in billing, and
+	 * required for billing (by WooCommerce for the billing address's country, or by a "Require: Yes" switch).
+	 *
+	 * With "Use same address for billing" ticked (the default) the Checkout block draws the shipping form alone and
+	 * sends billing as a copy of it, and the server asks for the billing field. So the field stays in the shipping
+	 * form then, for the shopper to fill; once the billing form is drawn it is hidden in shipping. A field billing does
+	 * not require (company, address line 2, phone) is hidden in shipping as before.
+	 *
+	 * @since  4.0.3
+	 * @param  array $hidden_fields Section => hidden field keys (get_page_data()).
+	 * @param  array $payload       The result.
+	 * @return string[] Shipping field keys.
+	 */
+	public static function get_shipping_fields_hidden_with_billing_form( $hidden_fields, $payload ) {
+		if ( ! in_array( 'shipping', self::get_sections_in_checkout(), true ) || empty( $hidden_fields['shipping'] ) ) {
+			return array();
+		}
+		if ( function_exists( 'WC' ) && WC() && isset( WC()->countries ) && is_object( WC()->countries ) ) {
+			WC()->countries->get_country_locale(); // Records WooCommerce's own requirements.
+		}
+		$billing_plan = self::get_section_plan( 'billing', $payload );
+		$country      = function_exists( 'WC' ) && WC() && isset( WC()->customer ) && is_object( WC()->customer ) && is_callable( array( WC()->customer, 'get_billing_country' ) ) ? (string) WC()->customer->get_billing_country() : '';
+		$keys         = array();
+		foreach ( $hidden_fields['shipping'] as $woocommerce_key ) {
+			if ( in_array( $woocommerce_key, (array) $hidden_fields['billing'], true ) || ! isset( $billing_plan[ $woocommerce_key ] ) || 'default' !== $billing_plan[ $woocommerce_key ] ) {
+				continue;
+			}
+			$switch = isset( $payload['billing']['fields'][ $woocommerce_key ]['required'] ) ? $payload['billing']['fields'][ $woocommerce_key ]['required'] : null;
+			if ( 'yes' === $switch || self::is_originally_required( $country, $woocommerce_key ) ) {
+				$keys[] = $woocommerce_key;
+			}
+		}
+		return $keys;
 	}
 
 	/**
@@ -715,13 +900,21 @@ class Woo_Checkout_Vis_Fields_Blocks {
 	 * @return string CSS, or '' when nothing is hidden.
 	 */
 	public static function get_hiding_css( $page_data ) {
-		$selectors = array();
+		$selectors         = array();
+		$with_billing_form = isset( $page_data['shippingFieldsHiddenWithBillingForm'] ) ? (array) $page_data['shippingFieldsHiddenWithBillingForm'] : array();
 		foreach ( array( 'billing', 'shipping' ) as $section_type ) {
 			$keys = isset( $page_data['hiddenFields'][ $section_type ] ) ? (array) $page_data['hiddenFields'][ $section_type ] : array();
 			foreach ( $keys as $woocommerce_key ) {
-				if ( in_array( $woocommerce_key, self::FIELDS_HIDDEN_ON_THE_PAGE, true ) ) {
-					$selectors = array_merge( $selectors, self::get_field_selectors( $section_type, $woocommerce_key ) );
+				if ( ! in_array( $woocommerce_key, self::FIELDS_HIDDEN_ON_THE_PAGE, true ) ) {
+					continue;
 				}
+				$field_selectors = self::get_field_selectors( $section_type, $woocommerce_key );
+				if ( 'shipping' === $section_type && in_array( $woocommerce_key, $with_billing_form, true ) ) {
+					foreach ( $field_selectors as $index => $selector ) {
+						$field_selectors[ $index ] = self::BILLING_FORM_DRAWN . ' ' . $selector;
+					}
+				}
+				$selectors = array_merge( $selectors, $field_selectors );
 			}
 		}
 		$selectors = array_merge( $selectors, self::clean_selectors( isset( $page_data['hiddenParts'] ) ? $page_data['hiddenParts'] : array() ) );
@@ -855,6 +1048,8 @@ class Woo_Checkout_Vis_Fields_Blocks {
 		if ( ! is_object( $order ) ) {
 			return;
 		}
+		// With "Use same address for billing" ticked the shopper saw one address form: name the field without a section.
+		$is_billing_the_shipping_copy = self::is_billing_the_shipping_copy( $request );
 
 		foreach ( self::get_field_states() as $woocommerce_key => $section_states ) {
 			foreach ( self::get_sections_in_checkout() as $section_type ) {
@@ -873,10 +1068,70 @@ class Woo_Checkout_Vis_Fields_Blocks {
 				$getter  = "get_{$section_type}_{$woocommerce_key}";
 				$country = is_callable( array( $order, "get_{$section_type}_country" ) ) ? (string) $order->{"get_{$section_type}_country"}() : '';
 				if ( self::is_originally_required( $country, $woocommerce_key ) && is_callable( array( $order, $getter ) ) && '' === trim( (string) $order->$getter() ) ) {
-					self::refuse( 'zamartz_required_field', self::get_required_field_message( $section_type, $woocommerce_key ) );
+					self::refuse( 'zamartz_required_field', $is_billing_the_shipping_copy ? self::get_required_field_message_for_one_form( $country, $woocommerce_key ) : self::get_required_field_message( $section_type, $woocommerce_key ) );
 				}
 			}
 		}
+	}
+
+	/**
+	 * Whether the posted billing address is the Checkout block's copy of the shipping address: with "Use same address
+	 * for billing" ticked the block draws the shipping form alone and sends the same values as both addresses.
+	 *
+	 * @since  4.0.3
+	 * @param  mixed $request The checkout request.
+	 * @return bool
+	 */
+	public static function is_billing_the_shipping_copy( $request ) {
+		if ( ! is_object( $request ) || ! method_exists( $request, 'get_param' ) ) {
+			return false;
+		}
+		$billing_address  = $request->get_param( 'billing_address' );
+		$shipping_address = $request->get_param( 'shipping_address' );
+		if ( ! is_array( $billing_address ) || ! is_array( $shipping_address ) ) {
+			return false;
+		}
+		$compared = 0;
+		foreach ( array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone' ) as $key ) {
+			if ( ! array_key_exists( $key, $billing_address ) || ! array_key_exists( $key, $shipping_address ) ) {
+				continue;
+			}
+			if ( (string) $billing_address[ $key ] !== (string) $shipping_address[ $key ] ) {
+				return false;
+			}
+			++$compared;
+		}
+		return $compared > 0;
+	}
+
+	/**
+	 * The message for a required field the customer left empty in the one address form the Checkout block drew (the
+	 * billing address a copy of it): WooCommerce's label for the field in that country, with no section.
+	 *
+	 * @since  4.0.3
+	 * @param  string $country         The address's country.
+	 * @param  string $woocommerce_key The field.
+	 * @return string
+	 */
+	public static function get_required_field_message_for_one_form( $country, $woocommerce_key ) {
+		$label = '';
+		if ( function_exists( 'WC' ) && WC() && isset( WC()->countries ) && is_object( WC()->countries ) ) {
+			$default_fields = WC()->countries->get_default_address_fields();
+			$locale         = WC()->countries->get_country_locale();
+			if ( isset( $locale[ $country ][ $woocommerce_key ]['label'] ) && is_string( $locale[ $country ][ $woocommerce_key ]['label'] ) ) {
+				$label = $locale[ $country ][ $woocommerce_key ]['label'];
+			} elseif ( isset( $default_fields[ $woocommerce_key ]['label'] ) && is_string( $default_fields[ $woocommerce_key ]['label'] ) ) {
+				$label = $default_fields[ $woocommerce_key ]['label'];
+			}
+		}
+		if ( '' === trim( wp_strip_all_tags( $label ) ) ) {
+			$field_names = array(
+				'phone' => __( 'Phone number', 'checkout-field-visibility-for-woocommerce' ),
+			);
+			$label       = isset( $field_names[ $woocommerce_key ] ) ? $field_names[ $woocommerce_key ] : ucfirst( str_replace( '_', ' ', $woocommerce_key ) );
+		}
+		/* translators: %s: a field's label as the checkout shows it, such as "Last name". */
+		return sprintf( __( '%s is a required field.', 'checkout-field-visibility-for-woocommerce' ), wp_strip_all_tags( $label ) );
 	}
 
 	/**

@@ -7,7 +7,7 @@ Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 11.3
 WC tested up to: 11.3
-Stable tag: 4.0.2
+Stable tag: 4.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,10 @@ Yes. The Checkout block uses one field setup for its billing and shipping forms.
 
 They are not shown on sites with an active paid add-on license, and each box can be closed.
 
+= What does deleting the plugin remove? =
+
+Its own settings. While the paid add-on 4.0.3 or later is installed, the rule sets and section switches stay for the add-on, which removes them when it is deleted itself; beside an earlier add-on they are removed with the plugin.
+
 == Screenshots ==
 
 1. The billing rule set under WooCommerce > Settings > Billing.
@@ -74,28 +78,26 @@ They are not shown on sites with an active paid add-on license, and each box can
 
 == Changelog ==
 
+= 4.0.3 =
+
+* Improved: hiding fields now also works when the Checkout block sits in a synced pattern, a template part, a widget area or a shortcode, and a hidden field is no longer required for any country you sell to.
+* Improved: better handling of "Use same address for billing". A field the billing address needs stays in the shipping form until a separate billing form is shown, and an empty one is named plainly ("Last name is a required field.").
+* Refined: rule set messages are kept exactly as you type them, "&", "<", ">" and link addresses included.
+* More reliable settings saves, and maintenance and compatibility improvements.
+
 = 4.0.2 =
 
-* WordPress.org Plugin Check fixes: escaping at the point of output, direct file access protection; no change in behaviour.
-* Shared ZAMARTZ admin 2.4.3.
-* Security hardening for WordPress.org's plugin check: every file now refuses to run when opened directly, the messages a checkout refusal sends are escaped (the Checkout block shows them exactly as before), the admin notice is escaped where it is printed, and the Checkout block's hiding style is handed to WordPress instead of being printed by the plugin.
-* Fixed (with the paid add-on): a field a rule set makes required that the store hides (such as Company on the Checkout block) is now shown in that address form, so the order can be placed.
-* Changed: the plugin no longer creates a global variable for itself.
-* Shorter upgrade notices, within WordPress.org's 300-character limit.
-* The changes of 4.0.0 and earlier moved to changelog.txt, to keep this readme within WordPress.org's size limit.
+* With the paid add-on: a field a rule set requires that the store hides (such as Company on the Checkout block) is now shown in that address form.
+* Upgrade notices are shorter, and the changes of 4.0.0 and earlier moved to changelog.txt.
+* Maintenance and compatibility improvements, with no change to how checkout works.
 
 = 4.0.1 =
 
 * New plugin icon, banners and ZAMARTZ dashboard picture.
-* New: on the Checkout block, screen readers are told when fields are no longer needed or are needed again after a cart change.
-* Changed: on the Checkout block, a field a cart change would hide stays until the shopper leaves it, so it never disappears while being typed in.
-* Fixed: the Checkout block on a page other than the shop's checkout page now hides fields in the browser too.
-* Changed: a rule set saved with an operator that does not fit its condition is no longer used at checkout until you choose an operator on the settings screen. Earlier versions used such a rule set on every order (list conditions) or never (amount conditions). The settings screen says which rule sets need an operator, and ZAMARTZ > Status counts them.
-* Fixed: saving the settings without changing them no longer changes a stored amount or operator. An operator that does not fit the rule set's condition is now shown as such instead of the first choice, and it is not kept when you change the condition.
-* The translation template file is no longer empty.
-* Removed the one-time notice about the paid add-on.
-* Changed: a rule set whose saved condition this plugin does not check now says so in plain words, without naming the paid add-on.
-* Removed the "Paid add-on" row from the plugin's table on ZAMARTZ > Status (the add-on adds its own rows when it is installed).
+* Improved accessibility on the Checkout block: screen readers hear when fields are no longer needed or needed again, and a field never disappears while the shopper is typing in it.
+* Hiding fields now also works for a Checkout block on a page other than the shop's checkout page.
+* A rule set whose operator does not fit its condition now waits until you choose one on the settings screen (earlier versions used it on every order or never); the settings screen and ZAMARTZ > Status show which ones.
+* Refined settings: saving without changes keeps every stored amount and operator, the screen says plainly when a saved condition is not checked by this plugin, the one-time add-on notice and the add-on row on ZAMARTZ > Status were removed, and the translation template is complete.
 
 = Earlier versions =
 
@@ -103,11 +105,14 @@ See changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
 
+= 4.0.3 =
+Hiding now also works for the Checkout block in patterns, template parts, widgets and shortcodes, with better handling of same-address checkouts. Nothing to do.
+
 = 4.0.2 =
-Security hardening for WordPress.org's plugin check. Nothing to do; your settings are unchanged.
+Maintenance and compatibility improvements. Nothing to do; your settings are unchanged.
 
 = 4.0.1 =
-New images and better Checkout block accessibility. A rule set whose operator does not fit its condition is no longer used until you choose an operator on the settings screen. Your saved settings are not changed.
+New images and better Checkout block accessibility. A rule set whose operator does not fit its condition waits until you choose one on the settings screen. Your saved settings are not changed.
 
 = 4.0.0 =
 Paid features move to a separate paid add-on from zamartz.com; your rule sets and license are kept. Licensed sites: install the add-on before updating. "Stop other rules" now stops only when its own rule set applies.

@@ -156,8 +156,9 @@ class Woo_Checkout_Vis_Fields_Ruleset_Form {
 	 * An operator select's choices with the stored operator in them, so the select shows what is stored.
 	 *
 	 * A select shows its first choice when the stored value is not among them, and a save would then store that
-	 * choice. So a stored operator that is not a choice (none, or one that belongs to another condition) is put
-	 * first and chosen: "Choose an operator" for none, or its name marked as not fitting. Saving it unchanged
+	 * choice. So a stored operator that is not a choice (none, one that belongs to another condition, or the other
+	 * spelling of a list operator) is put first and chosen: "Choose an operator" for none, its name marked as not
+	 * fitting, or its plain name when it fits. Saving it unchanged
 	 * keeps it. get_operator_note() says what that means.
 	 *
 	 * @since  4.0.1
@@ -174,7 +175,8 @@ class Woo_Checkout_Vis_Fields_Ruleset_Form {
 			return array( '' => __( 'Choose an operator', 'checkout-field-visibility-for-woocommerce' ) ) + $choices;
 		}
 		$label = self::get_operator_label( $stored_operator );
-		if ( '' !== (string) $condition ) {
+		// The other spelling of a list operator ("contains" for roles, "is" for coupons) fits: shown as itself.
+		if ( '' !== (string) $condition && ! Woo_Checkout_Vis_Fields_Ruleset_Options::operator_fits_condition( $condition, $stored_operator ) ) {
 			/* translators: %s: an operator's name, such as "Is not". */
 			$label = sprintf( __( '%s (does not fit)', 'checkout-field-visibility-for-woocommerce' ), $label );
 		}

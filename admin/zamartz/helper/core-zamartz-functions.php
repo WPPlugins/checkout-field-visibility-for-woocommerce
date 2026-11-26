@@ -372,7 +372,7 @@ if (!function_exists('should_zamartz_admin_load_assets')) {
     {
         $screen_id = (string) $screen_id;
         if ($request_arguments === null) {
-            // preflight-reviewed: only compared with screen names below (is_string checked) to choose which files to load.
+            // input-use: the tab and section are compared only with known screen names to choose which files to load.
             $request_arguments = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only read to choose which files to load.
         }
         $current_tab = isset($request_arguments['tab']) && is_string($request_arguments['tab']) ? $request_arguments['tab'] : '';

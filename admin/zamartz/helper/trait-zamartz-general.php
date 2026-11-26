@@ -541,7 +541,7 @@ trait Zamartz_General
      */
     public function set_accordion_loop_order()
     {
-        $accordion = isset($_GET['accordion']) && is_string($_GET['accordion']) ? sanitize_key(wp_unslash($_GET['accordion'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses which accordion opens first.
+        $accordion = get_zamartz_requested_value('accordion');
         switch ($accordion) {
             case 'license':
                 $this->loop_order = array(

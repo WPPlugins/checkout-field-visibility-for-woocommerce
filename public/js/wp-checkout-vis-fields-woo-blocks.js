@@ -42,8 +42,10 @@
 	}
 
 	var CART_STORE = 'wc/store/cart';
+	var CHECKOUT_STORE = 'wc/store/checkout';
 	var SECTIONS = [ 'billing', 'shipping' ];
 	var FIELDS_HIDDEN_ON_THE_PAGE = [ 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'phone' ];
+	var BILLING_FORM_DRAWN = '.wc-block-checkout:has(.wc-block-checkout__billing-fields)';
 	var SELECTOR_PATTERN = /^[A-Za-z0-9_\-.#\[\]="\/: >()]+$/;
 	var STYLE_ID = config.styleId || 'zamartz-checkout-visibility-hiding-inline-css';
 	var REGION_ID = 'zamartz-checkout-visibility-hiding-announcements';
@@ -60,6 +62,8 @@
 	var isApplying = false;
 	var isWatchingFocus = false;
 	var focusTimer = null;
+	/** Whether the billing form was drawn when the shopper was last told about the fields. */
+	var wasBillingFormDrawn = null;
 
 	function safely( action, fallback ) {
 		try {
@@ -84,7 +88,12 @@
 	/** A result's hidden fields and page parts, cleaned. */
 	function resultOf( data ) {
 		var hiddenFields = data && data.hiddenFields ? data.hiddenFields : {};
-		var result = { fields: {}, parts: [] };
+		var result = { fields: {}, parts: [], shippingWithBillingForm: [] };
+		if ( data && Array.isArray( data.shippingFieldsHiddenWithBillingForm ) ) {
+			result.shippingWithBillingForm = data.shippingFieldsHiddenWithBillingForm.filter( function ( key ) {
+				return FIELDS_HIDDEN_ON_THE_PAGE.indexOf( key ) !== -1;
+			} );
+		}
 		SECTIONS.forEach( function ( section ) {
 			var keys = Array.isArray( hiddenFields[ section ] ) ? hiddenFields[ section ] : [];
 			result.fields[ section ] = keys.filter( function ( key ) {
@@ -104,7 +113,14 @@
 		var selectors = [];
 		SECTIONS.forEach( function ( section ) {
 			result.fields[ section ].forEach( function ( key ) {
-				selectors = selectors.concat( fieldSelectors( section, key ) );
+				var keySelectors = fieldSelectors( section, key );
+				// Hidden in shipping only while the billing form is drawn (get_shipping_fields_hidden_with_billing_form()).
+				if ( 'shipping' === section && result.shippingWithBillingForm && result.shippingWithBillingForm.indexOf( key ) !== -1 ) {
+					keySelectors = keySelectors.map( function ( selector ) {
+						return BILLING_FORM_DRAWN + ' ' + selector;
+					} );
+				}
+				selectors = selectors.concat( keySelectors );
 			} );
 		} );
 		result.parts.forEach( function ( selector ) {
@@ -157,6 +173,35 @@
 		}, false );
 	}
 
+	/**
+	 * Whether the billing address form is drawn: always when the cart needs no shipping, otherwise only while "Use
+	 * same address for billing" is unticked. Read from WooCommerce's stores, which change before the form is redrawn;
+	 * from the page when they cannot say.
+	 */
+	function isBillingFormDrawn() {
+		return safely( function () {
+			var data = window.wp && window.wp.data ? window.wp.data : null;
+			var checkout = data && typeof data.select === 'function' ? data.select( CHECKOUT_STORE ) : null;
+			if ( checkout && typeof checkout.getUseShippingAsBilling === 'function' ) {
+				var cart = data.select( CART_STORE );
+				var needsShipping = cart && typeof cart.getNeedsShipping === 'function' ? false !== cart.getNeedsShipping() : true;
+				return ! needsShipping || true !== checkout.getUseShippingAsBilling();
+			}
+			return isFormOnPage( 'billing' );
+		}, true );
+	}
+
+	/**
+	 * The fields of a section the shopper does not see: a shipping field kept for the billing copy shows while the
+	 * billing form is not drawn (the hiding style waits for that form).
+	 */
+	function fieldsOutOfSight( result, section, isBillingDrawn ) {
+		var waiting = 'shipping' === section && ! isBillingDrawn && result.shippingWithBillingForm ? result.shippingWithBillingForm : [];
+		return result.fields[ section ].filter( function ( key ) {
+			return waiting.indexOf( key ) === -1;
+		} );
+	}
+
 	/** Say something politely: through wp.a11y.speak when WordPress loaded it, otherwise through the plugin's own region. */
 	function speak( message ) {
 		safely( function () {
@@ -179,33 +224,44 @@
 		} );
 	}
 
-	/** Tell screen readers which fields went away and which came back between two results. */
-	function announceChange( before, after ) {
+	/**
+	 * Tell screen readers which fields went away and which came back for the shopper: between two results, and
+	 * when the billing form comes or goes ("Use same address for billing" unticked or ticked).
+	 */
+	function announceChange( before, after, wasBillingDrawn, isBillingDrawn ) {
 		var hidden = [];
 		var shown = [];
 		SECTIONS.forEach( function ( section ) {
-			if ( ! isFormOnPage( section ) ) {
+			// A form that is not on the page (or just came) has nothing that went or came back.
+			if ( ! isFormOnPage( section ) || ( 'billing' === section && ! wasBillingDrawn ) ) {
 				return;
 			}
 			var names = labels[ section ] || {};
-			after.fields[ section ].forEach( function ( key ) {
-				if ( before.fields[ section ].indexOf( key ) === -1 && names[ key ] ) {
+			var hiddenBefore = fieldsOutOfSight( before, section, wasBillingDrawn );
+			var hiddenAfter = fieldsOutOfSight( after, section, isBillingDrawn );
+			hiddenAfter.forEach( function ( key ) {
+				if ( hiddenBefore.indexOf( key ) === -1 && names[ key ] ) {
 					hidden.push( names[ key ] );
 				}
 			} );
-			before.fields[ section ].forEach( function ( key ) {
-				if ( after.fields[ section ].indexOf( key ) === -1 && names[ key ] ) {
+			hiddenBefore.forEach( function ( key ) {
+				if ( hiddenAfter.indexOf( key ) === -1 && names[ key ] ) {
 					shown.push( names[ key ] );
 				}
 			} );
 		} );
 		var joiner = typeof texts.listJoiner === 'string' ? texts.listJoiner : ', ';
 		var sentences = [];
+		// The list goes in through a function, so "$&" or "$1" in a field's name is never read as a replacement pattern.
 		if ( hidden.length && typeof texts.fieldsHidden === 'string' ) {
-			sentences.push( texts.fieldsHidden.replace( '%s', hidden.join( joiner ) ) );
+			sentences.push( texts.fieldsHidden.replace( '%s', function () {
+				return hidden.join( joiner );
+			} ) );
 		}
 		if ( shown.length && typeof texts.fieldsShown === 'string' ) {
-			sentences.push( texts.fieldsShown.replace( '%s', shown.join( joiner ) ) );
+			sentences.push( texts.fieldsShown.replace( '%s', function () {
+				return shown.join( joiner );
+			} ) );
 		}
 		if ( sentences.length ) {
 			speak( sentences.join( ' ' ) );
@@ -245,7 +301,7 @@
 				return;
 			}
 			var isHolding = false;
-			var shown = { fields: {}, parts: [] };
+			var shown = { fields: {}, parts: [], shippingWithBillingForm: wanted.shippingWithBillingForm || [] };
 			SECTIONS.forEach( function ( section ) {
 				shown.fields[ section ] = wanted.fields[ section ].filter( function ( key ) {
 					var isNewlyHidden = ! applied || applied.fields[ section ].indexOf( key ) === -1;
@@ -284,9 +340,11 @@
 	function takeResult( data, isAnnounced ) {
 		safely( function () {
 			var next = resultOf( data );
+			var isBillingDrawn = isBillingFormDrawn();
 			if ( isAnnounced && wanted ) {
-				announceChange( wanted, next );
+				announceChange( wanted, next, null === wasBillingFormDrawn ? isBillingDrawn : wasBillingFormDrawn, isBillingDrawn );
 			}
+			wasBillingFormDrawn = isBillingDrawn;
 			wanted = next;
 			applyWanted();
 		} );
@@ -331,6 +389,13 @@
 				lastExtension = extension;
 				takeResult( extension, isCartFetched );
 				isCartFetched = true;
+			} else if ( wanted && isCartFetched ) {
+				// The same result, but the shopper ticked or unticked "Use same address for billing".
+				var isBillingDrawn = isBillingFormDrawn();
+				if ( null !== wasBillingFormDrawn && isBillingDrawn !== wasBillingFormDrawn ) {
+					announceChange( wanted, wanted, wasBillingFormDrawn, isBillingDrawn );
+				}
+				wasBillingFormDrawn = isBillingDrawn;
 			}
 		} catch ( error ) {
 			// Keep the style as it is.

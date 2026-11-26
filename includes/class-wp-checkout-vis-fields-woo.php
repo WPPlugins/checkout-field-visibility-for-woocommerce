@@ -38,7 +38,7 @@ class Wp_Woo_Checkout_Vis_Fields {
 	 * @since 4.0.0
 	 * @var string
 	 */
-	const BUNDLED_ZAMARTZ_ADMIN_VERSION = '2.4.3';
+	const BUNDLED_ZAMARTZ_ADMIN_VERSION = '2.4.4';
 
 	/**
 	 * The paid add-on's product page on zamartz.com (the plugin's own Plugin URI since version 1).

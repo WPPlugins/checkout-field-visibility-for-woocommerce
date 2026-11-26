@@ -10,7 +10,7 @@
  * Plugin Name:          Checkout Field Visibility for eCommerce
  * Plugin URI:           https://zamartz.com/product/checkout-field-visibility-for-woocommerce/
  * Description:          Hides WooCommerce billing and shipping fields at checkout, on the classic checkout and the Checkout block, with one rule set for billing and one for shipping, each with an order total condition. A separate paid add-on adds more rule sets, conditions and checkout rules.
- * Version:              4.0.2
+ * Version:              4.0.3
  * Requires at least:    7.0
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Current plugin version. The paid add-on reads this to know the free plugin is here and new enough.
  */
-define( 'WP_WOO_CHECKOUT_VIS_FIELDS_VERSION', '4.0.2' );
+define( 'WP_WOO_CHECKOUT_VIS_FIELDS_VERSION', '4.0.3' );
 
 /**
  * Full path to this file.

@@ -129,8 +129,9 @@ class Woo_Checkout_Vis_Fields_Ruleset_Options {
 	const LIST_OPERATORS = array( 'is', 'is_not', 'contains', 'not_contain' );
 
 	/**
-	 * The operators that fit a condition: amount operators for an amount, "is" and "is not" for roles,
-	 * "contains" and "does not contain" for products, categories, variations and coupons.
+	 * The operators that fit a condition: amount operators for an amount; for a list (roles, products, categories,
+	 * variations, coupons) any list operator, "is" and "contains" alike, "is not" and "does not contain" alike. The
+	 * settings screen offers "is" and "is not" for roles and "contains" and "does not contain" for the rest.
 	 *
 	 * With no condition every operator is accepted (none is used). A condition this list does not know gets none.
 	 *
@@ -145,11 +146,10 @@ class Woo_Checkout_Vis_Fields_Ruleset_Options {
 		if ( in_array( $condition, array( 'order_total', 'order_subtotal', 'shipping_amount', 'tax_amount' ), true ) ) {
 			return self::AMOUNT_OPERATORS;
 		}
-		if ( 'customer_roles' === $condition ) {
-			return array( 'is', 'is_not' );
-		}
-		if ( in_array( $condition, array( 'product_in_cart', 'product_variations', 'product_categories', 'coupon_applied' ), true ) ) {
-			return array( 'contains', 'not_contain' );
+		// "Is" and "contains" read alike, as do "is not" and "does not contain" (2.0.0 and the add-on's comparison);
+		// 4.0.0 saved either spelling for any list condition, so both fit (4.0.1 and 4.0.2 skipped the other one).
+		if ( in_array( $condition, array( 'customer_roles', 'product_in_cart', 'product_variations', 'product_categories', 'coupon_applied' ), true ) ) {
+			return self::LIST_OPERATORS;
 		}
 		return array();
 	}
@@ -435,10 +435,186 @@ class Woo_Checkout_Vis_Fields_Ruleset_Options {
 			case 'message_type':
 				return in_array( $value, self::MESSAGE_TYPES, true ) ? $value : '';
 			case 'message':
-				// Simple HTML a WooCommerce notice may hold, nothing else. Browsers post line breaks as CR LF; they are stored as LF.
-				return is_string( $value ) ? trim( wp_kses_post( str_replace( "\r\n", "\n", $value ) ) ) : '';
+				return self::clean_message( $value );
 		}
 		return '';
+	}
+
+	/**
+	 * Stand-ins for the characters of a message that are text, not markup, while kses reads it: a "&" that starts
+	 * no entity, a "<" that starts no tag and a ">" that ends none. Private-use characters kses leaves alone.
+	 *
+	 * @since 4.0.3
+	 * @var string[]
+	 */
+	const TEXT_CHARACTER_STAND_INS = array(
+		'&' => "\u{E000}",
+		'<' => "\u{E001}",
+		'>' => "\u{E002}",
+	);
+
+	/**
+	 * Stand-in for the "&" of a numeric entity ("&#38;", "&#x26;"), which kses would otherwise rewrite or escape.
+	 *
+	 * @since 4.0.3
+	 * @var string
+	 */
+	const NUMERIC_ENTITY_STAND_IN = "\u{E003}";
+
+	/**
+	 * How many times a save cleans a message again when the cleaning itself joined text into a tag.
+	 *
+	 * @since 4.0.3
+	 * @var int
+	 */
+	const MESSAGE_CLEANING_PASSES = 5;
+
+	/**
+	 * A rule set message as it is stored: what the owner typed, less only what kses takes out.
+	 *
+	 * The message is simple HTML a WooCommerce notice may hold (links, bold, line breaks). It is stored as the owner
+	 * wrote it, so the settings screen (the shared admin prints it with esc_textarea()) shows it back: a typed "&",
+	 * "<" or ">" stays one, in the text and in a link's address, and an entity the owner typed ("&amp;", "&#38;")
+	 * stays as typed. What kses takes out (a script, a javascript: address, an on* attribute) is gone. Every output
+	 * filters the stored message again (get_message_html()). Browsers post line breaks as CR LF; they are stored as
+	 * LF. Since 4.0.3 (before, kses's HTML was stored, so the screen showed "&gt;" for a typed ">", and a "<" in the
+	 * text took text with it).
+	 *
+	 * Taking a tag out can join the text around it into a new tag ("<scr<script>ipt>" becomes "<script>"), so the
+	 * message is cleaned again until it stops changing. What is stored is always a value that saving again does not
+	 * change and that holds no tag kses would remove. If it still changes after MESSAGE_CLEANING_PASSES passes, its
+	 * text is stored without tags and without "<" or ">".
+	 *
+	 * @since  4.0.3
+	 * @param  mixed $value The posted message.
+	 * @return string
+	 */
+	public static function clean_message( $value ) {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$message = trim( str_replace( "\r\n", "\n", $value ) );
+		for ( $pass = 0; $pass < self::MESSAGE_CLEANING_PASSES; $pass++ ) {
+			$cleaned = self::clean_message_once( $message );
+			if ( $cleaned === $message ) {
+				return $cleaned;
+			}
+			$message = $cleaned;
+		}
+		if ( self::clean_message_once( $message ) === $message ) {
+			return $message;
+		}
+		return self::clean_message_once( str_replace( array( '<', '>' ), '', wp_strip_all_tags( $message ) ) );
+	}
+
+	/**
+	 * One cleaning of a message: kses on the message with its text characters marked, then the text characters back
+	 * as the owner typed them.
+	 *
+	 * @since  4.0.3
+	 * @param  string $message The message.
+	 * @return string
+	 */
+	private static function clean_message_once( $message ) {
+		// Owner text never holds the stand-ins; anything that looks like one is dropped so it cannot turn into markup.
+		$message = str_replace( self::get_stand_ins(), '', (string) $message );
+		$cleaned = wp_kses_post( self::mark_text_characters( $message ) );
+		$cleaned = str_replace( self::NUMERIC_ENTITY_STAND_IN, '&', $cleaned );
+		return trim( str_replace( array_values( self::TEXT_CHARACTER_STAND_INS ), array_keys( self::TEXT_CHARACTER_STAND_INS ), $cleaned ) );
+	}
+
+	/**
+	 * Every stand-in character.
+	 *
+	 * @since  4.0.3
+	 * @return string[]
+	 */
+	private static function get_stand_ins() {
+		return array_merge( array_values( self::TEXT_CHARACTER_STAND_INS ), array( self::NUMERIC_ENTITY_STAND_IN ) );
+	}
+
+	/**
+	 * A message with its text characters replaced by stand-ins (TEXT_CHARACTER_STAND_INS), so kses neither reads them
+	 * as markup nor rewrites them as entities.
+	 *
+	 * - "<" is text unless a letter, "/", "!" or "?" follows it and a ">" comes later (as HTML reads it).
+	 * - ">" is text outside a tag.
+	 * - "&" is text unless it starts an entity: a named one kses keeps ("&amp;", "&copy;"), or a numeric one of a
+	 *   valid code point, decimal or hex, however written ("&#38;", "&#0038;", "&#x26;", "&#X26;"), which gets
+	 *   NUMERIC_ENTITY_STAND_IN so kses neither pads nor escapes it.
+	 *
+	 * @since  4.0.3
+	 * @param  string $message The message.
+	 * @return string
+	 */
+	private static function mark_text_characters( $message ) {
+		$stand_ins = self::TEXT_CHARACTER_STAND_INS;
+		$message   = preg_replace_callback(
+			'/<(?![A-Za-z\/!?][^<]*>)/',
+			static function () use ( $stand_ins ) {
+				return $stand_ins['<'];
+			},
+			(string) $message
+		);
+		// What is left between tags is text: its ">" and "&" are marked; a tag's own ("&" in a link's address) too.
+		$parts = preg_split( '/(<[A-Za-z\/!?][^<>]*>)/', $message, -1, PREG_SPLIT_DELIM_CAPTURE );
+		foreach ( $parts as $index => $part ) {
+			$is_tag = 1 === $index % 2;
+			if ( ! $is_tag ) {
+				$part = str_replace( '>', $stand_ins['>'], $part );
+			}
+			$parts[ $index ] = preg_replace_callback(
+				'/&(#?[A-Za-z0-9]+;)?/',
+				static function ( $found ) use ( $stand_ins ) {
+					$entity = isset( $found[1] ) ? $found[1] : '';
+					if ( '' !== $entity && null !== self::get_numeric_entity_code_point( $entity ) ) {
+						return self::NUMERIC_ENTITY_STAND_IN . $entity;
+					}
+					$is_kept_entity = '' !== $entity && '#' !== $entity[0] && wp_kses_normalize_entities( $found[0] ) === $found[0];
+					return $is_kept_entity ? $found[0] : $stand_ins['&'] . $entity;
+				},
+				$part
+			);
+		}
+		return implode( '', $parts );
+	}
+
+	/**
+	 * The code point of a numeric entity's part after "&" ("#38;", "#x26;", "#X26;"), when it is a valid one, or null.
+	 *
+	 * @since  4.0.3
+	 * @param  string $entity The entity without its "&".
+	 * @return int|null
+	 */
+	private static function get_numeric_entity_code_point( $entity ) {
+		if ( ! preg_match( '/^#(?:([0-9]{1,8})|[xX]([0-9A-Fa-f]{1,6}));$/', $entity, $found ) ) {
+			return null;
+		}
+		$code_point = isset( $found[2] ) && '' !== $found[2] ? hexdec( $found[2] ) : (int) $found[1];
+		return function_exists( 'valid_unicode' ) && valid_unicode( $code_point ) ? (int) $code_point : null;
+	}
+
+	/**
+	 * A rule set message as HTML for a notice: WordPress's post HTML only, with a "<" that starts no tag kept as text
+	 * ("Orders < $50 or > $100 ship free" keeps its middle). Stored text characters are written as entities, and a
+	 * numeric entity as a decimal one kses keeps ("&#038;" for a typed "&#X26;").
+	 *
+	 * @since  4.0.3
+	 * @param  string $message The stored message.
+	 * @return string
+	 */
+	public static function get_message_html( $message ) {
+		$message = str_replace( self::get_stand_ins(), '', (string) $message );
+		$cleaned = wp_kses_post( self::mark_text_characters( $message ) );
+		$cleaned = preg_replace_callback(
+			'/' . self::NUMERIC_ENTITY_STAND_IN . '(#[0-9A-Za-z]+;)/u',
+			static function ( $found ) {
+				$code_point = self::get_numeric_entity_code_point( $found[1] );
+				return null === $code_point ? '&amp;' . $found[1] : wp_kses_normalize_entities( '&#' . $code_point . ';' );
+			},
+			$cleaned
+		);
+		return str_replace( array_values( self::TEXT_CHARACTER_STAND_INS ), array( '&amp;', '&lt;', '&gt;' ), $cleaned );
 	}
 
 	/**

@@ -1,9 +1,9 @@
-# Translation template for Checkout Field Visibility for eCommerce 4.0.2.
+# Translation template for Checkout Field Visibility for eCommerce 4.0.3.
 # Copyright (C) Zachary Martz
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Checkout Field Visibility for eCommerce 4.0.2\n"
+"Project-Id-Version: Checkout Field Visibility for eCommerce 4.0.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/checkout-field-visibility-for-woocommerce\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -30,7 +30,7 @@ msgstr ""
 msgid "Email address"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:79
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:79 public/class-woo-checkout-vis-fields-blocks.php:1129
 msgid "Phone number"
 msgstr ""
 
@@ -98,87 +98,87 @@ msgstr ""
 msgid "Does not contain"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:174
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:175
 msgid "Choose an operator"
 msgstr ""
 
 #. translators: %s: an operator's name, such as "Is not".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:179
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:181
 msgid "%s (does not fit)"
 msgstr ""
 
 #. translators: %s: the condition's name, such as "Customer roles".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:201
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:203
 msgid "No operator is saved for the condition \"%s\". This rule set is not used at checkout until you choose an operator."
 msgstr ""
 
 #. translators: 1: an operator's name, such as "Greater than", 2: the condition's name, such as "Customer roles".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:204
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:206
 msgid "The saved operator \"%1$s\" does not fit the condition \"%2$s\". This rule set is not used at checkout until you choose an operator."
 msgstr ""
 
 #. translators: 1: Billing or Shipping, 2: a field's name, such as "Company".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:234
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:236
 msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: %s: a field's name, such as "Billing: Company".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:238
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:240
 msgid "Check that %s is not needed for delivery before hiding it."
 msgstr ""
 
 #. translators: %s: a field's name, such as "Billing: Company".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:240
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:242
 msgid "Hides %s at checkout when this rule set is used."
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:328
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:330
 msgid "Hide shipping account fields"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:328
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:330
 msgid "Hide billing account fields"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:333
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:335
 msgid "Hide shipping address fields"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:333
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:335
 msgid "Hide billing address fields"
 msgstr ""
 
 #. translators: %s: the condition's name, such as "Coupon is applied".
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:348
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:350
 msgid "This rule set uses the condition \"%s\", which this plugin does not check. It is kept as saved and is not used at checkout."
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:366 admin/class-woo-checkout-vis-fields-ruleset-form.php:375
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:368 admin/class-woo-checkout-vis-fields-ruleset-form.php:377
 msgid "Condition"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:376
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:378
 msgid "What is checked at checkout to decide whether this rule set is used. With no condition, it is always used."
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:387
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:389
 msgid "Operator"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:388
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:390
 msgid "How the order total is compared with the amount."
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:399
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:401
 msgid "Amount"
 msgstr ""
 
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:400
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:402
 msgid "The order total to compare with, such as 50 or 19.99. With \"Order total\" chosen and no amount, this rule set is not used."
 msgstr ""
 
 #. translators: %s: the rule set's number.
-#: admin/class-woo-checkout-vis-fields-ruleset-form.php:450
+#: admin/class-woo-checkout-vis-fields-ruleset-form.php:452
 msgid "Rule set #%s"
 msgstr ""
 
@@ -187,15 +187,15 @@ msgid "Upgrade notice:"
 msgstr ""
 
 #. translators: %s: Billing or Shipping.
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:167 admin/class-wp-checkout-vis-fields-woo-settings.php:709
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:167 admin/class-wp-checkout-vis-fields-woo-settings.php:717
 msgid "Checkout Field Visibility: %s"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:169 admin/class-wp-checkout-vis-fields-woo-settings.php:670
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:169 admin/class-wp-checkout-vis-fields-woo-settings.php:678
 msgid "Checkout Field Visibility"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:170 admin/class-wp-checkout-vis-fields-woo-settings.php:675 admin/zamartz/helper/trait-zamartz-general.php:605
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:170 admin/class-wp-checkout-vis-fields-woo-settings.php:683 admin/zamartz/helper/trait-zamartz-general.php:605
 msgid "Version"
 msgstr ""
 
@@ -252,36 +252,36 @@ msgstr ""
 msgid "Shipping Field Visibility"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:685 admin/zamartz/helper/class-zamartz-settings-section.php:553 admin/zamartz/helper/trait-zamartz-general.php:627 admin/zamartz/helper/trait-zamartz-general.php:714 admin/zamartz/settings/class-zamartz-settings-general.php:148
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:693 admin/zamartz/helper/class-zamartz-settings-section.php:553 admin/zamartz/helper/trait-zamartz-general.php:627 admin/zamartz/helper/trait-zamartz-general.php:714 admin/zamartz/settings/class-zamartz-settings-general.php:148
 msgid "Save changes"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:729 admin/zamartz/helper/core-zamartz-functions.php:201
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:737 admin/zamartz/helper/core-zamartz-functions.php:201
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:733 admin/zamartz/helper/core-zamartz-functions.php:203
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:741 admin/zamartz/helper/core-zamartz-functions.php:203
 msgid "Nonce could not be verified!"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:764 admin/zamartz/class-wp-woo-main-zamartz-admin.php:348 admin/zamartz/helper/class-zamartz-settings-section.php:709 admin/zamartz/helper/trait-zamartz-general.php:814
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:772 admin/zamartz/class-wp-woo-main-zamartz-admin.php:348 admin/zamartz/helper/class-zamartz-settings-section.php:709 admin/zamartz/helper/trait-zamartz-general.php:814
 msgid "Your settings have been saved."
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:810 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:832 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:213 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236 admin/zamartz/class-wp-woo-main-zamartz-admin.php:236
 msgid "Dashboard"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:811
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:833
 msgid "The latest updates and activity for your ZAMARTZ plugins."
 msgstr ""
 
 #. translators: %s: the plugin's name.
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:827
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:849
 msgid "%s settings"
 msgstr ""
 
-#: admin/class-wp-checkout-vis-fields-woo-settings.php:834
+#: admin/class-wp-checkout-vis-fields-woo-settings.php:856
 msgid "Hides billing and shipping fields at checkout."
 msgstr ""
 
@@ -764,43 +764,43 @@ msgstr ""
 msgid "ZAMARTZ Settings"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:456
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:632
 msgid "No condition: always use this rule set"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:457
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:633
 msgid "Order total"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:458
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:634
 msgid "Order subtotal"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:459
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:635
 msgid "Shipping amount"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:460
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:636
 msgid "Tax amount"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:461
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:637
 msgid "Customer roles"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:462
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:638
 msgid "Product in cart"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:463
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:639
 msgid "Product variations in cart"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:464
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:640
 msgid "Product categories in cart"
 msgstr ""
 
-#: includes/class-woo-checkout-vis-fields-ruleset-options.php:465
+#: includes/class-woo-checkout-vis-fields-ruleset-options.php:641
 msgid "Coupon is applied"
 msgstr ""
 
@@ -814,89 +814,98 @@ msgstr ""
 msgid "The older WooCommerce Hide Billing Fields plugin is active. Deactivate it to use %s."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:243
+#: public/class-woo-checkout-vis-fields-blocks.php:262
 msgid "The address fields hidden on the Checkout block, by address form."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:249
+#: public/class-woo-checkout-vis-fields-blocks.php:268
 msgid "Other parts of the Checkout block that are hidden, as CSS selectors."
 msgstr ""
 
+#: public/class-woo-checkout-vis-fields-blocks.php:274
+msgid "The shipping fields hidden only while the billing form is shown."
+msgstr ""
+
 #. translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code".
-#: public/class-woo-checkout-vis-fields-blocks.php:771
+#: public/class-woo-checkout-vis-fields-blocks.php:964
 msgid "No longer needed: %s."
 msgstr ""
 
 #. translators: %s: a list of checkout fields, such as "Billing last name, Billing postal code".
-#: public/class-woo-checkout-vis-fields-blocks.php:773
+#: public/class-woo-checkout-vis-fields-blocks.php:966
 msgid "Needed again: %s."
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:774
+#: public/class-woo-checkout-vis-fields-blocks.php:967
 msgctxt "between the names of a list of checkout fields"
 msgid ", "
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:810 public/class-woo-checkout-vis-fields-blocks.php:918
+#: public/class-woo-checkout-vis-fields-blocks.php:1003 public/class-woo-checkout-vis-fields-blocks.php:1173
 msgid "first name"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:811 public/class-woo-checkout-vis-fields-blocks.php:919
+#: public/class-woo-checkout-vis-fields-blocks.php:1004 public/class-woo-checkout-vis-fields-blocks.php:1174
 msgid "last name"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:812 public/class-woo-checkout-vis-fields-blocks.php:922
+#: public/class-woo-checkout-vis-fields-blocks.php:1005 public/class-woo-checkout-vis-fields-blocks.php:1177
 msgid "company"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:813 public/class-woo-checkout-vis-fields-blocks.php:923
+#: public/class-woo-checkout-vis-fields-blocks.php:1006 public/class-woo-checkout-vis-fields-blocks.php:1178
 msgid "address line 1"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:814 public/class-woo-checkout-vis-fields-blocks.php:924
+#: public/class-woo-checkout-vis-fields-blocks.php:1007 public/class-woo-checkout-vis-fields-blocks.php:1179
 msgid "address line 2"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:815 public/class-woo-checkout-vis-fields-blocks.php:927
+#: public/class-woo-checkout-vis-fields-blocks.php:1008 public/class-woo-checkout-vis-fields-blocks.php:1182
 msgid "city"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:816 public/class-woo-checkout-vis-fields-blocks.php:926
+#: public/class-woo-checkout-vis-fields-blocks.php:1009 public/class-woo-checkout-vis-fields-blocks.php:1181
 msgid "state or region"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:817 public/class-woo-checkout-vis-fields-blocks.php:928
+#: public/class-woo-checkout-vis-fields-blocks.php:1010 public/class-woo-checkout-vis-fields-blocks.php:1183
 msgid "postal code"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:818 public/class-woo-checkout-vis-fields-blocks.php:921
+#: public/class-woo-checkout-vis-fields-blocks.php:1011 public/class-woo-checkout-vis-fields-blocks.php:1176
 msgid "phone number"
 msgstr ""
 
 #. translators: %s: a field's name, such as "last name".
-#: public/class-woo-checkout-vis-fields-blocks.php:823
+#: public/class-woo-checkout-vis-fields-blocks.php:1016
 msgid "Billing %s"
 msgstr ""
 
 #. translators: %s: a field's name, such as "last name".
-#: public/class-woo-checkout-vis-fields-blocks.php:825
+#: public/class-woo-checkout-vis-fields-blocks.php:1018
 msgid "Shipping %s"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:920
+#. translators: %s: a field's label as the checkout shows it, such as "Last name".
+#: public/class-woo-checkout-vis-fields-blocks.php:1134
+msgid "%s is a required field."
+msgstr ""
+
+#: public/class-woo-checkout-vis-fields-blocks.php:1175
 msgid "email address"
 msgstr ""
 
-#: public/class-woo-checkout-vis-fields-blocks.php:925
+#: public/class-woo-checkout-vis-fields-blocks.php:1180
 msgid "country"
 msgstr ""
 
 #. translators: %s: a field's name, such as "company".
-#: public/class-woo-checkout-vis-fields-blocks.php:933
+#: public/class-woo-checkout-vis-fields-blocks.php:1188
 msgid "Shipping %s is a required field."
 msgstr ""
 
 #. translators: %s: a field's name, such as "company".
-#: public/class-woo-checkout-vis-fields-blocks.php:936
+#: public/class-woo-checkout-vis-fields-blocks.php:1191
 msgid "Billing %s is a required field."
 msgstr ""
